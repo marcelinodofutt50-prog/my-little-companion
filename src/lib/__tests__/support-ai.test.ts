@@ -116,11 +116,12 @@ describe("Support AI Proactive Flow", () => {
       yaarsa_username: "user1"
     };
 
-    mockSupabaseQuery.maybeSingle.mockResolvedValueOnce({ data: mockLicense, error: null });
-
     await triggerSupportAI(threadId, userId, "quanto tempo dura minha licenca?");
     const tools = (generateText as any).mock.calls[0][0].tools;
 
+    // mock da licença logo antes do execute, pra não ser consumido pela
+    // guarda de equipe (2 queries no topo de triggerSupportAI).
+    mockSupabaseQuery.maybeSingle.mockResolvedValueOnce({ data: mockLicense, error: null });
     const result = await tools.fixLogin.execute({ licenseId: mockLicense.id });
     expect(result).toEqual({ ok: true, message: "Login corrigido com sucesso via Yaarsa API" });
   });
@@ -135,22 +136,20 @@ describe("Support AI Proactive Flow", () => {
       panel: "v46",
       yaarsa_username: "outro",
     };
-    mockSupabaseQuery.maybeSingle.mockResolvedValueOnce({ data: otherLicense, error: null });
-
     await triggerSupportAI(threadId, userId, "quanto tempo dura minha licenca?");
     const tools = (generateText as any).mock.calls[0][0].tools;
 
+    mockSupabaseQuery.maybeSingle.mockResolvedValueOnce({ data: otherLicense, error: null });
     const result = await tools.fixLogin.execute({ licenseId: otherLicense.id });
     expect(result).toHaveProperty("error");
     expect((result as any).ok).toBeUndefined();
   });
 
   it("should execute postAIMessage and mark thread as unread", async () => {
-    mockSupabaseQuery.maybeSingle.mockResolvedValueOnce({ data: { user_id: adminId }, error: null });
-
     await triggerSupportAI(threadId, userId, "quanto tempo dura minha licenca?");
     const tools = (generateText as any).mock.calls[0][0].tools;
 
+    mockSupabaseQuery.maybeSingle.mockResolvedValueOnce({ data: { user_id: adminId }, error: null });
     await tools.postAIMessage.execute({ body: "Test message" });
 
     expect(supabaseAdmin.from).toHaveBeenCalledWith("support_messages");

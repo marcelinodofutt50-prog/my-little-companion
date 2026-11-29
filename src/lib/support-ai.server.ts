@@ -253,6 +253,26 @@ async function buildCustomerMemory(
 
 export async function triggerSupportAI(threadId: string, userId: string, userMessage: string) {
   console.log(`[support-ai] analyzing thread ${threadId} for user ${userId}`);
+
+  // GUARDA DE EQUIPE: o bot é de primeiro nível. Se um humano já assumiu a
+  // conversa, ou respondeu há pouco, ele recua pra não falar por cima do
+  // atendente (nada de duas respostas conflitantes).
+  const { data: threadOwner } = await supabaseAdmin
+    .from("support_threads").select("assigned_to").eq("id", threadId).maybeSingle();
+  if (threadOwner?.assigned_to) {
+    console.log(`[support-ai] thread ${threadId} já assumida por um humano — bot recua`);
+    return;
+  }
+  const { data: lastHuman } = await supabaseAdmin
+    .from("support_messages")
+    .select("created_at")
+    .eq("thread_id", threadId).eq("is_admin", true).eq("is_system", false)
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (lastHuman?.created_at && Date.now() - new Date(lastHuman.created_at as string).getTime() < 10 * 60_000) {
+    console.log(`[support-ai] atendente humano ativo há <10min na thread ${threadId} — bot recua`);
+    return;
+  }
+
   if (isServerRenewalRequest(userMessage)) {
     await postSystemMessage(threadId, `Abra a renovação e escolha o login da sua conta do site. Se ele não aparecer, use a alternativa “Login BTmob antigo”. Nunca informe a senha do Gmail.
 Se já pagou, não pague outra vez: aguarde a confirmação e peça à equipe para conferir a liberação.
