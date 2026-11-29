@@ -108,6 +108,7 @@ describe("Support AI Proactive Flow", () => {
   it("should execute fixLogin tool and handle successful fix", async () => {
     const mockLicense = {
       id: "lic-1",
+      user_id: userId,
       yaarsa_email: "test@test.com",
       yaarsa_password_enc: "encrypted",
       expires_at: new Date().toISOString(),
@@ -119,9 +120,29 @@ describe("Support AI Proactive Flow", () => {
 
     await triggerSupportAI(threadId, userId, "quanto tempo dura minha licenca?");
     const tools = (generateText as any).mock.calls[0][0].tools;
-    
+
     const result = await tools.fixLogin.execute({ licenseId: mockLicense.id });
     expect(result).toEqual({ ok: true, message: "Login corrigido com sucesso via Yaarsa API" });
+  });
+
+  it("fixLogin recusa licença de outro cliente (anti prompt-injection)", async () => {
+    const otherLicense = {
+      id: "lic-de-outro",
+      user_id: "00000000-0000-0000-0000-00000000dead", // dono diferente do cliente da conversa
+      yaarsa_email: "alheio@test.com",
+      yaarsa_password_enc: "encrypted",
+      expires_at: new Date().toISOString(),
+      panel: "v46",
+      yaarsa_username: "outro",
+    };
+    mockSupabaseQuery.maybeSingle.mockResolvedValueOnce({ data: otherLicense, error: null });
+
+    await triggerSupportAI(threadId, userId, "quanto tempo dura minha licenca?");
+    const tools = (generateText as any).mock.calls[0][0].tools;
+
+    const result = await tools.fixLogin.execute({ licenseId: otherLicense.id });
+    expect(result).toHaveProperty("error");
+    expect((result as any).ok).toBeUndefined();
   });
 
   it("should execute postAIMessage and mark thread as unread", async () => {
