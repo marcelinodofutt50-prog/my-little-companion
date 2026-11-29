@@ -24,7 +24,12 @@ export function CustomerImportantMedia({ userId, onOpenThread }: { userId: strin
     const request = ++gen.current;
     setLoading(true); setError(false);
     try {
-      const r = await list({ data: { userId } });
+      // Timeout de segurança: se o servidor não responder, a seção não pode
+      // ficar presa em "Carregando…" pra sempre — vira erro com "Tentar de novo".
+      const r = await Promise.race([
+        list({ data: { userId } }),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 12_000)),
+      ]);
       if (gen.current === request) { setItems(r.items); setTruncated(r.truncated); }
     } catch {
       if (gen.current === request) setError(true);
