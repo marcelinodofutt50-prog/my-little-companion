@@ -38,6 +38,21 @@ async function isStaff(db: any, userId: string): Promise<boolean> {
   return (data ?? []).some((r: any) => ["admin", "moderator", "support"].includes(r.role));
 }
 
+/**
+ * Cliente pagante (licença não-trial) nunca é banido automaticamente — vira
+ * revisão humana. Pagou de verdade não é perfil de abuso de teste, e banir
+ * pagante por "múltiplas contas" foi a maior fonte de dano do motor.
+ */
+async function hasPaidLicense(db: any, userId: string): Promise<boolean> {
+  const { data } = await db
+    .from("licenses")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("is_trial", false)
+    .limit(1);
+  return (data ?? []).length > 0;
+}
+
 async function banUsers(
   db: any,
   userIds: string[],
@@ -48,6 +63,7 @@ async function banUsers(
   const groupId = crypto.randomUUID();
   for (const uid of userIds) {
     if (await isStaff(db, uid)) continue;
+    if (await hasPaidLicense(db, uid)) continue; // pagante nunca é auto-banido
     const { data: existing } = await db.from("account_bans").select("id, revoked_at").eq("user_id", uid).maybeSingle();
     if (existing && existing.revoked_at) continue; // admin desbaniu manualmente: respeita
     let banId = existing?.id as string | undefined;
@@ -80,12 +96,15 @@ export async function linkAccountsAndEnforce(userId: string, sig: Signals): Prom
 
     const { data: me } = await db.from("profiles").select("email_canonical").eq("id", userId).maybeSingle();
     const canonical: string | null = me?.email_canonical ?? null;
-    const comboKey = sig.attrsHash && sig.ipPrefixHash ? `${sig.attrsHash}:${sig.ipPrefixHash}` : null;
 
+    // Só sinais FORTES de ligação: aparelho (device_hash) e e-mail canônico.
+    // A ligação por (attrs_hash + ip_prefix_hash) foi removida: o prefixo de IP
+    // (CGNAT de operadora, LAN house, escola, casa com várias pessoas) somado a
+    // um attrs_hash grosseiro ligava gente SEM relação e bania clientes legítimos
+    // em massa (ex.: 7 contas de nomes diferentes, cada uma no seu aparelho).
     const fps: Array<{ kind: string; value: string }> = [];
     if (sig.deviceHash) fps.push({ kind: "device", value: sig.deviceHash });
     if (canonical) fps.push({ kind: "email", value: canonical });
-    if (comboKey) fps.push({ kind: "attrs_net", value: comboKey });
 
     // 1) Herança de banimento
     for (const f of fps) {
@@ -108,15 +127,8 @@ export async function linkAccountsAndEnforce(userId: string, sig: Signals): Prom
       const { data } = await db.from("device_identities").select("user_id").eq("device_hash", sig.deviceHash).limit(50);
       (data ?? []).forEach((r: any) => r.user_id && group.add(r.user_id));
     }
-    if (sig.attrsHash && sig.ipPrefixHash) {
-      const { data } = await db
-        .from("device_identities")
-        .select("user_id")
-        .eq("attrs_hash", sig.attrsHash)
-        .eq("ip_prefix_hash", sig.ipPrefixHash)
-        .limit(50);
-      (data ?? []).forEach((r: any) => r.user_id && group.add(r.user_id));
-    }
+    // NÃO montamos mais o grupo por (attrs_hash + ip_prefix_hash): essa era a
+    // regra de rede que varria pessoas sem relação na mesma operadora/LAN.
     if (canonical) {
       const { data } = await db.from("profiles").select("id").eq("email_canonical", canonical).limit(50);
       (data ?? []).forEach((r: any) => r.id && group.add(r.id));
