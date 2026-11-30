@@ -2,7 +2,7 @@ import { getBrowserAuthUser } from "@/lib/browser-auth-user";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Loader2, Mail, LifeBuoy, Eye, EyeOff, ShieldCheck } from "lucide-react";
+import { Loader2, Mail, LifeBuoy, Eye, EyeOff, ShieldCheck, KeyRound } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 
 import { Button } from "@/components/ui/button";
@@ -617,6 +617,15 @@ function AuthPage() {
             </div>
           </div>
         )}
+
+        {/* Esqueceu a senha? Entrar por código no e-mail (sem senha). */}
+        <Link
+          to="/entrar-codigo"
+          search={{}}
+          className="mt-4 flex w-full items-center justify-center gap-2 rounded-md border border-primary/40 bg-primary/5 px-4 py-2.5 text-xs font-medium text-primary hover:bg-primary/10"
+        >
+          <KeyRound className="h-4 w-4" /> Esqueceu a senha? Entrar com código no e-mail
+        </Link>
 
         {/* Ajuda fica recolhida para manter o fluxo principal limpo */}
         <details className="mt-6 w-full rounded-md border border-border/60 bg-card/40">
