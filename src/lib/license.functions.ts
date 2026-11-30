@@ -166,6 +166,36 @@ function toClientLicense(row: any, decrypt: (v: string) => string) {
   return { ...rest, password };
 }
 
+/**
+ * Marca que o membro confirmou o controle do e-mail (gate "Proteja sua conta").
+ * A UI só chama isto após um reauthenticate + verifyOtp bem-sucedido, ou seja,
+ * depois que o cliente digitou o código que chegou no e-mail dele. É uma
+ * proteção a favor do próprio cliente (garante a recuperação por código), não
+ * uma barreira antifraude — por isso basta estar autenticado.
+ */
+export const markRecoveryVerified = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: any) => z.object({}).partial().parse(input ?? {}))
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("profiles")
+      .update({ recovery_verified_at: new Date().toISOString() } as any)
+      .eq("id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/** Status da proteção da conta (para a UI decidir se mostra o gate). */
+export const myRecoveryStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin
+      .from("profiles").select("recovery_verified_at").eq("id", context.userId).maybeSingle();
+    return { verified: !!(data as any)?.recovery_verified_at };
+  });
+
 export const generateTrial = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: any) =>
@@ -202,6 +232,15 @@ export const generateTrial = createServerFn({ method: "POST" })
       Date.now() - new Date(consent.created_at).getTime() > TRIAL_CONSENT_MAX_AGE_MS
     ) {
       throw new Error("O aceite do aviso expirou. Leia e aceite novamente para resgatar o teste.");
+    }
+
+    // Camada 0.5: PROTEÇÃO DA CONTA. O membro precisa ter confirmado que o
+    // e-mail dele recebe código antes de investir no teste — assim, se esquecer
+    // a senha, o login por código sempre o recupera e ele nunca perde a licença.
+    const { data: prof } = await (supabaseAdmin as any)
+      .from("profiles").select("recovery_verified_at").eq("id", userId).maybeSingle();
+    if (!prof?.recovery_verified_at) {
+      throw new Error("RECOVERY_NOT_VERIFIED");
     }
 
     // Camada 1: regras clássicas (idade da conta, compra anterior, IP).

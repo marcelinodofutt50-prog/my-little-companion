@@ -1,0 +1,186 @@
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { ShieldCheck, Loader2, Mail, KeyRound, Check } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { supabase } from "@/integrations/supabase/client";
+import { markRecoveryVerified } from "@/lib/license.functions";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+/**
+ * Gate "Proteja sua conta" antes do teste grátis. Força o membro a confirmar
+ * que o e-mail dele recebe código — assim, se um dia esquecer a senha, o login
+ * por código sempre o recupera e ele não perde a licença. É a favor do cliente.
+ */
+export function AccountProtectionDialog({
+  open,
+  onOpenChange,
+  onVerified,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  onVerified: () => void;
+}) {
+  const markVerified = useServerFn(markRecoveryVerified);
+  const [email, setEmail] = useState<string>("");
+  const [step, setStep] = useState<"intro" | "code">("intro");
+  const [savedAck, setSavedAck] = useState(false);
+  const [code, setCode] = useState("");
+  const [sending, setSending] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setStep("intro"); setCode(""); setSavedAck(false);
+    void supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? ""));
+  }, [open]);
+
+  useEffect(() => () => { if (timer.current) clearInterval(timer.current); }, []);
+
+  const startCooldown = () => {
+    setCooldown(60);
+    if (timer.current) clearInterval(timer.current);
+    timer.current = setInterval(() => {
+      setCooldown((c) => {
+        if (c <= 1 && timer.current) { clearInterval(timer.current); timer.current = null; }
+        return Math.max(0, c - 1);
+      });
+    }, 1000);
+  };
+
+  const sendCode = async () => {
+    setSending(true);
+    try {
+      const { error } = await supabase.auth.reauthenticate();
+      if (error) {
+        toast.error("Não foi possível enviar o código agora. Tente de novo em instantes.");
+        return;
+      }
+      setStep("code");
+      startCooldown();
+      toast.success("Enviamos um código de 6 dígitos para o seu e-mail. Confira a caixa de entrada e o spam.");
+    } catch {
+      toast.error("Falha ao enviar o código. Tente de novo.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const verify = async () => {
+    const token = code.replace(/\D/g, "").slice(0, 6);
+    if (token.length !== 6) { toast.error("O código tem 6 dígitos."); return; }
+    setVerifying(true);
+    try {
+      const { error } = await supabase.auth.verifyOtp({ type: "reauthentication", token });
+      if (error) {
+        toast.error("Código inválido ou expirado. Peça um novo e tente de novo.");
+        return;
+      }
+      await markVerified({ data: {} });
+      toast.success("Conta protegida! Agora é só resgatar seu teste. ✅");
+      onVerified();
+      onOpenChange(false);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Não foi possível concluir agora. Tente de novo.");
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 font-display">
+            <ShieldCheck className="h-5 w-5 text-primary" /> Proteja sua conta antes de começar
+          </DialogTitle>
+          <DialogDescription>
+            Passo rápido e só uma vez. É pra você nunca perder o acesso — nem a licença.
+          </DialogDescription>
+        </DialogHeader>
+
+        {step === "intro" ? (
+          <div className="space-y-4">
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Muita gente esquece a senha e fica travada. Pra isso não acontecer com você, a gente garante
+              sua recuperação agora: se um dia esquecer a senha, você entra com um
+              <strong className="text-foreground"> código no e-mail</strong>, sem depender de ninguém.
+            </p>
+            <div className="rounded-md border border-border/50 bg-muted/30 p-3 text-sm">
+              <div className="flex items-center gap-2 text-muted-foreground">
+                <Mail className="h-4 w-4 shrink-0 text-primary" />
+                <span>E-mail da sua conta:</span>
+              </div>
+              <div className="mt-1 break-all font-mono text-foreground">{email || "…"}</div>
+            </div>
+            <label className="flex items-start gap-2 text-sm text-foreground">
+              <input
+                type="checkbox"
+                checked={savedAck}
+                onChange={(e) => setSavedAck(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+              />
+              <span>Já guardei meu e-mail e minha senha em um lugar seguro (anotados ou no gerenciador de senhas).</span>
+            </label>
+            <Button onClick={sendCode} disabled={sending || !savedAck || !email} className="w-full">
+              {sending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Mail className="mr-1.5 h-4 w-4" />}
+              Enviar código para o meu e-mail
+            </Button>
+            <p className="text-[11px] text-muted-foreground">
+              Não recebe mais e-mail nesse endereço? Troque o e-mail da conta antes de continuar, ou fale com o suporte.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Digite o código de 6 dígitos que enviamos para <strong className="text-foreground">{email}</strong>.
+              Isso confirma que você recebe nossos e-mails — sua recuperação está garantida.
+            </p>
+            <Input
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              placeholder="000000"
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              onKeyDown={(e) => e.key === "Enter" && verify()}
+              className="text-center font-mono text-xl tracking-[0.4em]"
+            />
+            <Button onClick={verify} disabled={verifying || code.length !== 6} className="w-full">
+              {verifying ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Check className="mr-1.5 h-4 w-4" />}
+              Confirmar e proteger minha conta
+            </Button>
+            <div className="flex items-center justify-between text-xs">
+              <button
+                type="button"
+                onClick={() => { setStep("intro"); setCode(""); }}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                Voltar
+              </button>
+              <button
+                type="button"
+                disabled={cooldown > 0 || sending}
+                onClick={sendCode}
+                className="inline-flex items-center gap-1 text-primary hover:underline disabled:opacity-50"
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                {cooldown > 0 ? `Reenviar em ${cooldown}s` : "Reenviar código"}
+              </button>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

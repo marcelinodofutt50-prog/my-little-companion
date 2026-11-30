@@ -27,6 +27,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { generateTrial } from '@/lib/license.functions';
+import { AccountProtectionDialog } from '@/components/AccountProtectionDialog';
 import { TrialConsentDialog } from '@/components/TrialConsentDialog';
 import { getDeviceSignature } from '@/lib/device-signature';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -1127,6 +1128,8 @@ function TrialActivationButton() {
   const [step, setStep] = useState<'idle' | 'yaarsa' | 'login' | 'trial' | 'success' | 'error'>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [consentOpen, setConsentOpen] = useState(false);
+  const [protectOpen, setProtectOpen] = useState(false);
+  const pendingConsent = useRef<string | null>(null);
 
   const handleActivate = async (consentId: string) => {
     setIsOpen(true);
@@ -1146,20 +1149,34 @@ function TrialActivationButton() {
       // Step 3: Contagem de 3h30
       await new Promise(r => setTimeout(r, 1000));
       setStep('success');
-      
+
       queryClient.invalidateQueries({ queryKey: ['shadow-pass-data'] });
       toast.success("Teste Grátis ativado com sucesso!");
     } catch (err: any) {
+      const msg = String(err?.message ?? err ?? "").replace(/^Error:\s*/, "");
+      // Gate "Proteja sua conta": verifica o e-mail e retoma o resgate.
+      if (msg === "RECOVERY_NOT_VERIFIED") {
+        pendingConsent.current = consentId;
+        setIsOpen(false);
+        setStep('idle');
+        setProtectOpen(true);
+        return;
+      }
       console.error("Trial Activation Error:", err);
       setStep('error');
-      setErrorMsg(err.message || "Erro desconhecido na ativação.");
-      toast.error("Falha na ativação: " + (err.message || "Erro desconhecido"));
+      setErrorMsg(msg || "Erro desconhecido na ativação.");
+      toast.error("Falha na ativação: " + (msg || "Erro desconhecido"));
     }
   };
 
   return (
     <>
       <TrialConsentDialog open={consentOpen} onOpenChange={setConsentOpen} onAccepted={(id) => void handleActivate(id)} />
+      <AccountProtectionDialog
+        open={protectOpen}
+        onOpenChange={setProtectOpen}
+        onVerified={() => { if (pendingConsent.current) void handleActivate(pendingConsent.current); }}
+      />
       <Button 
         size="sm" 
         className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-mono text-[10px] uppercase"

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { generateTrial } from "@/lib/license.functions";
 import { getDeviceSignature } from "@/lib/device-signature";
 import { TrialConsentDialog } from "@/components/TrialConsentDialog";
+import { AccountProtectionDialog } from "@/components/AccountProtectionDialog";
 
 type TrialResult = {
   username: string;
@@ -26,9 +27,11 @@ export function TrialActivationCard({ onDone, onRefresh }: { onDone?: () => void
   const [creds, setCreds] = useState<TrialResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [consentOpen, setConsentOpen] = useState(false);
+  const [protectOpen, setProtectOpen] = useState(false);
 
   const mounted = useRef(false);
   const activationPending = useRef(false);
+  const pendingConsentId = useRef<string | null>(null);
 
   useEffect(() => {
     mounted.current = true;
@@ -48,8 +51,15 @@ export function TrialActivationCard({ onDone, onRefresh }: { onDone?: () => void
       onDone?.();
     } catch (e: any) {
       if (!mounted.current) return;
-      onRefresh?.();
       const msg = String(e?.message ?? e ?? "Falha ao gerar o teste").replace(/^Error:\s*/, "");
+      // Gate "Proteja sua conta": abre o passo de verificação e retoma o resgate
+      // com o mesmo consentimento depois que o e-mail for confirmado.
+      if (msg === "RECOVERY_NOT_VERIFIED") {
+        pendingConsentId.current = consentId;
+        setProtectOpen(true);
+        return;
+      }
+      onRefresh?.();
       setError(msg);
       toast.error("Não foi possível gerar o teste", { description: msg });
     } finally {
@@ -61,6 +71,11 @@ export function TrialActivationCard({ onDone, onRefresh }: { onDone?: () => void
   return (
     <section className="enterprise-surface overflow-hidden" aria-labelledby="trial-title">
       <TrialConsentDialog open={consentOpen} onOpenChange={setConsentOpen} onAccepted={(id) => void activate(id)} />
+      <AccountProtectionDialog
+        open={protectOpen}
+        onOpenChange={setProtectOpen}
+        onVerified={() => { if (pendingConsentId.current) void activate(pendingConsentId.current); }}
+      />
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 px-5 py-4">
         <div>
           <h2 id="trial-title" className="font-mono text-sm font-bold uppercase">Teste grátis de 3h30</h2>
