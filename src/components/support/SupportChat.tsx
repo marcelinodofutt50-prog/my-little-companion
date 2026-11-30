@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { RENEWAL_ACTION } from "@/lib/support-renewal-rules";
+import { TRAINING_ACTION } from "@/lib/support-canned";
 import { createConversationScope } from "@/lib/conversation-scope";
 import { createLatestRequest } from "@/lib/latest-request";
 import { createChatOperations, readChatDraft } from "@/lib/chat-operations";
@@ -1212,7 +1213,7 @@ export function SupportChat({
                     )}
                     {m.body && (
                       <p className="text-base leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
-                        {m.is_system ? m.body.replace(RENEWAL_ACTION, "").trim() : m.body}
+                        {m.is_system ? m.body.replace(RENEWAL_ACTION, "").replace(TRAINING_ACTION, "").trim() : m.body}
                       </p>
                     )}
                     {m.is_system && m.body?.includes(RENEWAL_ACTION) && (
@@ -1220,6 +1221,12 @@ export function SupportChat({
                         <Button asChild size="sm"><Link to="/renovar-servidor">Renovar meu servidor</Link></Button>
                         <Button asChild size="sm" variant="outline"><Link to="/planos">Adquirir uma licença</Link></Button>
                         <Button asChild size="sm" variant="ghost"><Link to="/tutoriais">Tutoriais</Link></Button>
+                      </div>
+                    )}
+                    {m.is_system && m.body?.includes(TRAINING_ACTION) && (
+                      <div className="my-3 flex flex-wrap justify-center gap-2">
+                        <Button asChild size="sm"><Link to="/tutoriais">🎓 Central de Treinamento</Link></Button>
+                        <Button asChild size="sm" variant="outline"><Link to="/primeiros-passos">Estou com dificuldade</Link></Button>
                       </div>
                     )}
                     {m.attachment_url && (

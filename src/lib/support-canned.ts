@@ -28,15 +28,46 @@ export function isVisualNetworkError(text: string): boolean {
   );
 }
 
+/**
+ * Marcador (invisível ao texto) que faz o chat desenhar os botões da Central de
+ * Treinamento. O front (SupportChat) remove o marcador e renderiza os botões.
+ */
+export const TRAINING_ACTION = "[shadow-action:training-center]";
+
+/**
+ * Cliente com dificuldade em preparar o ambiente / instalar a BTmob (ou AKL),
+ * montar o app no desktop, ou perdido em "por onde começar". Mais amplo que
+ * isTrainingQuestion: pega o desabafo ("não consigo", "tô perdido") também.
+ */
+export function isSetupDifficulty(text: string): boolean {
+  const t = (text || "").toLowerCase();
+  const struggle =
+    /(n[ãa]o\s+(sei|consigo|consegui|entendi)|perdid|complicad|dif[íi]cil|confus|me\s+ajuda|travei|empaquei|do\s+zero|por\s+onde\s+come[çc])/.test(t);
+  // Exige termo de PREPARO/INSTALAÇÃO (não só "btmob"/"akl", que também aparecem
+  // em erro de login — esse caso fica com o fluxo de login/PIN ou com a IA).
+  const setup =
+    /(instal|configur|emulador|prepar|ambiente|\bdesktop\b|montar\s+(o\s+)?app|criar\s+(o\s+)?(app|aplicativo)|gerar\s+(o\s+)?apk)/.test(t);
+  return struggle && setup;
+}
+
+/** Bloco amigável que chama a Central de Treinamento com botões (mini-curso). */
+export function buildTrainingCenterCta(): string {
+  return [
+    "Pra você não ficar perdido, preparei o caminho completo: nossa **Central de Treinamento** ensina **do zero** — como preparar o ambiente no seu computador e instalar a BTmob do início ao fim, passo a passo, tipo um mini-curso. 🎓",
+    "",
+    "Clica no botão abaixo que eu te levo direto pro guia. Tá travado em alguma etapa específica? Me diz qual que eu destravo junto. ⚡",
+    TRAINING_ACTION,
+  ].join("\n");
+}
+
 export function buildTrainingReply(): string {
   return [
     "Verifiquei aqui: para aprender a criar o aplicativo na BTmob e usar o login, é só seguir nossa **Central de Treinamento**. 🎧",
     "",
-    "1. Abra a aba **Treinamento** aqui no painel.",
-    "2. Escolha o guia do que você quer fazer (criar app, login, licença...).",
-    "3. Siga os passos **direitinho, na ordem** — pulou etapa, dá erro.",
+    "Ela ensina **do zero**: preparar o ambiente no PC e instalar a BTmob do início ao fim, na ordem certa — pulou etapa, dá erro.",
     "",
-    "Qual passo você está agora? Me fala que eu te destravo. ⚡",
+    "Clica no botão abaixo pra abrir o mini-curso. Qual passo você está agora? Me fala que eu te destravo. ⚡",
+    TRAINING_ACTION,
   ].join("\n");
 }
 
@@ -74,6 +105,9 @@ export const PIN_REQUEST_MARKER = "\u200b\u2060\u200b";
 export function isLoginAccessIssue(text: string): boolean {
   const t = (text || "").toLowerCase();
   if (isTrainingQuestion(t)) return false;
+  // Dificuldade de instalar/preparar o ambiente não é problema de login: cede a
+  // vez pro fluxo de treinamento (senão pediria PIN de verificação à toa).
+  if (isSetupDifficulty(t)) return false;
   const problem =
     /(n[ãa]o|nao|sem)\s+(consigo|consegue|to|tô|estou|est[aá]|d[aá]|deu)/.test(t) ||
     /(erro|invalid|inv[áa]lid|expirou|venceu|vencid|bloque|negad|problema|bug|falha|n[ãa]o funciona|nao funciona)/.test(t);

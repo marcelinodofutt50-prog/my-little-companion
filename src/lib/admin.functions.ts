@@ -872,7 +872,7 @@ export const adminRecreateLicense = createServerFn({ method: "POST" })
 // conta fresca. Uso: cliente reporta "não consigo usar meu trial".
 export const adminReplaceUserTrial = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((i: unknown) => z.object({ userId: z.string().uuid() }).parse(i))
+  .validator((i: unknown) => z.object({ userId: z.string().uuid(), postToThreadId: z.string().uuid().optional() }).parse(i))
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -934,6 +934,31 @@ export const adminReplaceUserTrial = createServerFn({ method: "POST" })
       source: `yaarsa-${newPanel}`, action: "admin_replace_trial", outcome: "success",
       context: { user_id: data.userId, new_email: creds.email, expires_at: expiresAt.toISOString(), old_panel: oldPanel } as any,
     } as any);
+
+    // Posta na conversa: credenciais novas + botões da Central de Treinamento,
+    // pra o cliente já saber como preparar o ambiente e instalar.
+    if (data.postToThreadId) {
+      const panelLabel = newPanel === "v46" ? "Shadow 4.6" : newPanel === "v455" ? "Shadow 4.5.5" : "Shadow 4.5.7";
+      const body =
+        `// trial recriado pelo admin\n` +
+        `painel: ${panelLabel}\n` +
+        `user: ${creds.username}\n` +
+        `email: ${creds.email}\n` +
+        `senha: ${creds.password}\n` +
+        (newLic?.server_ip ? `servidor: ${newLic.server_ip}\n` : "") +
+        `expira: ${expiresAt.toLocaleString("pt-BR")}`;
+      await context.supabase.from("support_messages").insert({
+        thread_id: data.postToThreadId, sender_id: context.userId, is_admin: true, body,
+      });
+      const { buildTrainingCenterCta } = await import("./support-canned");
+      await supabaseAdmin.from("support_messages").insert({
+        thread_id: data.postToThreadId, sender_id: context.userId, is_admin: true, is_system: true,
+        body: `🤖 **Assistente Shadow:** ${buildTrainingCenterCta()}`,
+      } as any);
+      await supabaseAdmin.from("support_threads")
+        .update({ updated_at: new Date().toISOString(), last_staff_message_at: new Date().toISOString(), unread_by_customer: 1 } as any)
+        .eq("id", data.postToThreadId);
+    }
 
     return { ok: true, credentials: creds, expires_at: expiresAt.toISOString(), panel: newPanel };
   });
@@ -1107,7 +1132,16 @@ export const adminCreateLicenseForClient = createServerFn({ method: "POST" })
         is_admin: true,
         body,
       });
-      await supabaseAdmin.from("support_threads").update({ updated_at: new Date().toISOString() }).eq("id", data.postToThreadId);
+      // Botões da Central de Treinamento: o cliente recém-liberado já aprende a
+      // preparar o ambiente e instalar do zero.
+      const { buildTrainingCenterCta } = await import("./support-canned");
+      await supabaseAdmin.from("support_messages").insert({
+        thread_id: data.postToThreadId, sender_id: context.userId, is_admin: true, is_system: true,
+        body: `🤖 **Assistente Shadow:** ${buildTrainingCenterCta()}`,
+      } as any);
+      await supabaseAdmin.from("support_threads")
+        .update({ updated_at: new Date().toISOString(), last_staff_message_at: new Date().toISOString(), unread_by_customer: 1 } as any)
+        .eq("id", data.postToThreadId);
 
     }
 

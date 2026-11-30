@@ -121,7 +121,7 @@ export function SupportLicenseActions({
   const doRecreateTrial = async () => {
     setTrialBusy(true);
     try {
-      await replaceTrial({ data: { userId } });
+      await replaceTrial({ data: { userId, postToThreadId: threadId } });
       toast.success("Trial recriada — o cliente vê as novas credenciais no painel dele.");
       setTrialOpen(false);
       onDone?.();
