@@ -949,6 +949,7 @@ function DashboardPage() {
                             <LicenseAccessTools
                               licenseId={license.id}
                               paused={state.paused}
+                              last2faResetAt={(license as any).last_2fa_reset_at ?? null}
                               onDone={() => void refetchLicenses()}
                             />
                           </div>

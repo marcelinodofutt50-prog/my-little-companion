@@ -848,6 +848,92 @@ export const repairMyLicenseAccess = createServerFn({ method: "POST" })
   });
 
 /**
+ * "PERDEU SEU 2FA?" (cliente): recria o acesso do zero — gera um login NOVO e
+ * apaga o antigo. O 2FA do arquivo BTMob fica só no aparelho do cliente e não
+ * tem recuperação; a saída é um acesso novo. Operação destrutiva, com trava de
+ * 30 dias (nem a equipe adianta). Ordem segura: cria o novo ANTES de remover o
+ * antigo, então uma falha na criação nunca deixa o cliente sem conta.
+ */
+export const reset2faMyLicenseAccess = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: any) => z.object({ licenseId: z.string().uuid(), confirm: z.literal(true) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: lic } = await supabase
+      .from("licenses").select("*").eq("id", data.licenseId).eq("user_id", userId).maybeSingle();
+    if (!lic) throw new Error("Licença não encontrada.");
+    if ((lic as any).disabled_at) throw new Error("Esta licença está desativada.");
+    if ((lic as any).suspended_at) throw new Error("Esta licença está pausada — despause antes de recriar o acesso.");
+    if ((lic as any).revoked || ((lic as any).expires_at && new Date((lic as any).expires_at).getTime() <= Date.now())) {
+      throw new Error("Esta licença está vencida ou revogada. Renove o acesso antes de recriar o login.");
+    }
+
+    // Trava de 30 dias (regra pura e testável).
+    const { canReset2fa } = await import("./twofa-reset-rules");
+    const gate = canReset2fa((lic as any).last_2fa_reset_at ?? null);
+    if (!gate.ok) throw new Error(gate.message);
+
+    const y = await import("./yaarsa.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const panel = ((lic as any).panel ?? "v457") as any;
+    const ymd = (d: Date) => d.toISOString().slice(0, 10);
+    const expireDate = (lic as any).expires_at
+      ? ymd(new Date((lic as any).expires_at))
+      : y.expireDateFor((lic as any).plan_slug ?? "login-30d");
+
+    // 1) Cria o NOVO acesso primeiro. Se falhar, o antigo continua intacto.
+    const creds = y.generateCredentials();
+    const created: any = await y.yaarsaCreateAccount({
+      username: creds.username, email: creds.email, password: creds.password,
+      planSlug: (lic as any).plan_slug || "login-30d", totalPaid: 0,
+      additionalInfo: `shadow-2fa-reset-${String(lic.id).slice(0, 8)}`,
+      panel, expireDate,
+    });
+    const okText = String(created?.Success ?? "");
+    if (created?.Fail || !/account created/i.test(okText)) {
+      throw new Error(
+        `O servidor não criou o novo acesso: ${String(created?.Fail ?? okText).slice(0, 120) || "sem resposta"}. Nada foi alterado.`,
+      );
+    }
+
+    // 2) Remove o acesso ANTIGO (best-effort — não bloqueia se já sumiu).
+    const oldEmail = (lic as any).yaarsa_email as string | null;
+    if (oldEmail) {
+      const rem = await y.yaarsaRemoveAccount(oldEmail, panel);
+      if (rem.Fail && !/not.*found|inexist|1005/i.test(rem.Fail)) {
+        await supabaseAdmin.from("integration_logs").insert({
+          source: `yaarsa-${panel}`, action: "client_2fa_reset_remove_old", outcome: "warn",
+          error: rem.Fail, context: { license_id: lic.id, user_id: userId, old_email: oldEmail } as any,
+        } as any);
+      }
+    }
+
+    // 3) Grava as novas credenciais + marca o cooldown de 30 dias.
+    const serverIp = (() => { try { return y.panelServerHost(panel); } catch { return (lic as any).server_ip ?? null; } })();
+    const { error: upErr } = await supabaseAdmin.from("licenses").update({
+      yaarsa_username: creds.username,
+      yaarsa_email: creds.email,
+      yaarsa_password_enc: y.encrypt(creds.password),
+      ...(serverIp ? { server_ip: serverIp } : {}),
+      revoked: false,
+      last_2fa_reset_at: new Date().toISOString(),
+    } as any).eq("id", lic.id).eq("user_id", userId);
+    if (upErr) throw new Error(upErr.message);
+
+    await supabaseAdmin.from("integration_logs").insert({
+      source: `yaarsa-${panel}`, action: "client_2fa_reset", outcome: "success",
+      context: { license_id: lic.id, user_id: userId, new_email: creds.email, expire_date: expireDate } as any,
+    } as any);
+
+    return {
+      ok: true,
+      credentials: { username: creds.username, email: creds.email, password: creds.password },
+      message: "Acesso recriado. Entre com o novo login e configure o 2FA de novo no app — guarde o QR/segredo em local seguro.",
+    };
+  });
+
+/**
  * "JÁ PAGUEI A TAXA DO SERVIDOR" (cliente).
  * Reprocessa a última renovação de servidor paga do cliente: empurra todas as
  * licenças ativas para o próximo dia 20 e tira o bloqueio por atraso, sem

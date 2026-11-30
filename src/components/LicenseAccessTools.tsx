@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, KeyRound, LifeBuoy, Loader2, RadioTower, RefreshCw, Server, Wrench, X } from "lucide-react";
+import { Check, KeyRound, LifeBuoy, Loader2, RadioTower, RefreshCw, Server, ShieldAlert, Wrench, X } from "lucide-react";
 import { toast } from "sonner";
 import { isPasswordValid, passwordError, passwordRules } from "@/lib/password-policy";
 import { friendlyPanelError } from "@/lib/panel-errors";
+import { canReset2fa, TWOFA_RESET_COOLDOWN_DAYS } from "@/lib/twofa-reset-rules";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +20,7 @@ import {
 import {
   changeMyLicensePassword,
   repairMyLicenseAccess,
+  reset2faMyLicenseAccess,
   resyncMyServerRenewal,
   syncMyLicensesWithPanel,
 } from "@/lib/license.functions";
@@ -32,14 +34,17 @@ import {
 export function LicenseAccessTools({
   licenseId,
   paused,
+  last2faResetAt,
   onDone,
 }: {
   licenseId: string;
   paused?: boolean;
+  last2faResetAt?: string | null;
   onDone?: () => void;
 }) {
   const changePassword = useServerFn(changeMyLicensePassword);
   const repairAccess = useServerFn(repairMyLicenseAccess);
+  const reset2fa = useServerFn(reset2faMyLicenseAccess);
   const resyncRenewal = useServerFn(resyncMyServerRenewal);
   const syncPanel = useServerFn(syncMyLicensesWithPanel);
 
@@ -50,6 +55,35 @@ export function LicenseAccessTools({
   const [repairing, setRepairing] = useState(false);
   const [resyncing, setResyncing] = useState(false);
   const [panelSyncing, setPanelSyncing] = useState(false);
+
+  // "Perdeu seu 2FA?" — recria o acesso (destrutivo, trava 30 dias).
+  const [twoFaOpen, setTwoFaOpen] = useState(false);
+  const [twoFaConsent, setTwoFaConsent] = useState(false);
+  const [twoFaRunning, setTwoFaRunning] = useState(false);
+  const [twoFaResetAt, setTwoFaResetAt] = useState<string | null>(last2faResetAt ?? null);
+  const [twoFaCreds, setTwoFaCreds] = useState<{ username: string; email: string; password: string } | null>(null);
+  const twoFaGate = canReset2fa(twoFaResetAt);
+
+  const runReset2fa = async () => {
+    if (twoFaRunning || !twoFaConsent) return;
+    setTwoFaRunning(true);
+    const t = toast.loading("Recriando seu acesso no painel… isso pode levar alguns segundos.");
+    try {
+      const res: any = await Promise.race([
+        reset2fa({ data: { licenseId, confirm: true } }),
+        new Promise((_, rej) => setTimeout(() => rej(new Error("O painel demorou a responder. Espere 1 minuto e confira seu login antes de tentar de novo.")), 35000)),
+      ]);
+      setTwoFaCreds(res?.credentials ?? null);
+      setTwoFaResetAt(new Date().toISOString());
+      setTwoFaConsent(false);
+      toast.success(res?.message ?? "Acesso recriado.", { id: t, duration: 9000 });
+      onDone?.();
+    } catch (e: any) {
+      toast.error(friendlyPanelError(e, "Não foi possível recriar o acesso agora."), { id: t, duration: 9000 });
+    } finally {
+      setTwoFaRunning(false);
+    }
+  };
 
 
   const rules = passwordRules(pwd);
@@ -183,6 +217,29 @@ export function LicenseAccessTools({
           {repairing ? "Reparando..." : "Reparar acesso"}
         </Button>
       </div>
+
+      <div className="mb-3 flex flex-col gap-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <ShieldAlert className="h-4 w-4 shrink-0 text-amber-400" /> Perdeu seu 2FA?
+          </div>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            O código de 2 fatores do arquivo BTmob fica só no seu aparelho — nem a equipe recupera. Aqui você gera um
+            <strong className="text-foreground"> acesso novo</strong> e o antigo é apagado. É um caminho sem volta: leia os avisos antes.
+          </p>
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={paused || twoFaRunning}
+          onClick={() => { setTwoFaCreds(null); setTwoFaConsent(false); setTwoFaOpen(true); }}
+          className="h-9 shrink-0 border-amber-500/50 font-mono text-[10px] uppercase tracking-wider text-amber-300 hover:bg-amber-500/10"
+        >
+          <ShieldAlert className="mr-1.5 h-3.5 w-3.5" />
+          Recriar acesso
+        </Button>
+      </div>
+
       <div className="flex flex-wrap gap-2">
         <Link to="/planos">
           <Button
@@ -292,6 +349,73 @@ export function LicenseAccessTools({
             </Button>
           </DialogFooter>
 
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={twoFaOpen} onOpenChange={(o) => { setTwoFaOpen(o); if (!o) setTwoFaConsent(false); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 font-display">
+              <ShieldAlert className="h-5 w-5 text-amber-400" /> Recriar acesso — perdeu o 2FA
+            </DialogTitle>
+            <DialogDescription>Leia com atenção. Esta ação não tem volta.</DialogDescription>
+          </DialogHeader>
+
+          {twoFaCreds ? (
+            <div className="space-y-3">
+              <p className="text-sm text-emerald-400">
+                Acesso recriado! Entre com o login novo e configure o 2FA de novo no app.
+              </p>
+              <div className="space-y-1 rounded-md border border-border/50 bg-muted/30 p-3 font-mono text-xs break-all">
+                <div>usuário: <strong className="text-foreground">{twoFaCreds.username}</strong></div>
+                <div>e-mail: <strong className="text-foreground">{twoFaCreds.email}</strong></div>
+                <div>senha: <strong className="text-foreground">{twoFaCreds.password}</strong></div>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Guarde o QR/segredo do novo 2FA em local seguro. Você só poderá recriar de novo daqui a {TWOFA_RESET_COOLDOWN_DAYS} dias.
+              </p>
+              <DialogFooter>
+                <Button onClick={() => setTwoFaOpen(false)}>Entendi</Button>
+              </DialogFooter>
+            </div>
+          ) : !twoFaGate.ok ? (
+            <div className="space-y-3">
+              <p className="text-sm text-amber-300">{twoFaGate.message}</p>
+              <DialogFooter>
+                <Button variant="ghost" onClick={() => setTwoFaOpen(false)}>Fechar</Button>
+              </DialogFooter>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <ul className="space-y-2 text-sm text-muted-foreground">
+                <li>• Um <strong className="text-foreground">login totalmente novo</strong> (usuário, e-mail e senha) será gerado para esta licença.</li>
+                <li>• O <strong className="text-foreground">login antigo para de funcionar e é apagado</strong> do servidor — não dá pra voltar atrás.</li>
+                <li>• Você vai precisar <strong className="text-foreground">configurar o 2FA de novo</strong> no app, com o acesso novo.</li>
+                <li>• Depois disso, só poderá recriar de novo <strong className="text-foreground">daqui a {TWOFA_RESET_COOLDOWN_DAYS} dias</strong>.</li>
+                <li>• Esse prazo é fixo: <strong className="text-foreground">nem abrindo chamado a equipe consegue adiantar</strong> ou restaurar o 2FA antes do prazo.</li>
+              </ul>
+              <label className="flex items-start gap-2 text-sm text-foreground">
+                <input
+                  type="checkbox"
+                  checked={twoFaConsent}
+                  onChange={(e) => setTwoFaConsent(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-amber-500"
+                />
+                <span>Li e entendi: meu acesso antigo será apagado e só poderei recriar daqui a {TWOFA_RESET_COOLDOWN_DAYS} dias, sem exceção.</span>
+              </label>
+              <DialogFooter>
+                <Button variant="ghost" onClick={() => setTwoFaOpen(false)} disabled={twoFaRunning}>Cancelar</Button>
+                <Button
+                  onClick={runReset2fa}
+                  disabled={!twoFaConsent || twoFaRunning}
+                  className="bg-amber-600 text-white hover:bg-amber-600/90"
+                >
+                  {twoFaRunning && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                  Recriar meu acesso
+                </Button>
+              </DialogFooter>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </>
