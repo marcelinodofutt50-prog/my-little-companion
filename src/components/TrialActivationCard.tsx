@@ -8,6 +8,7 @@ import { generateTrial } from "@/lib/license.functions";
 import { getDeviceSignature } from "@/lib/device-signature";
 import { TrialConsentDialog } from "@/components/TrialConsentDialog";
 import { AccountProtectionDialog } from "@/components/AccountProtectionDialog";
+import { getPendingRecoveryCode, clearPendingRecoveryCode } from "@/lib/pending-recovery-code";
 
 type TrialResult = {
   username: string;
@@ -27,7 +28,9 @@ export function TrialActivationCard({ onDone, onRefresh }: { onDone?: () => void
   const [creds, setCreds] = useState<TrialResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [consentOpen, setConsentOpen] = useState(false);
-  const [protectOpen, setProtectOpen] = useState(false);
+  // Reabre o gate se há um código pendente desta sessão (ex.: voltou do e-mail
+  // e a árvore re-montou) — assim o fluxo não recomeça do zero.
+  const [protectOpen, setProtectOpen] = useState(() => !!getPendingRecoveryCode());
 
   const mounted = useRef(false);
   const activationPending = useRef(false);
@@ -73,7 +76,7 @@ export function TrialActivationCard({ onDone, onRefresh }: { onDone?: () => void
       <TrialConsentDialog open={consentOpen} onOpenChange={setConsentOpen} onAccepted={(id) => void activate(id)} />
       <AccountProtectionDialog
         open={protectOpen}
-        onOpenChange={setProtectOpen}
+        onOpenChange={(o) => { setProtectOpen(o); if (!o) clearPendingRecoveryCode(); }}
         onVerified={() => { if (pendingConsentId.current) void activate(pendingConsentId.current); }}
       />
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 px-5 py-4">

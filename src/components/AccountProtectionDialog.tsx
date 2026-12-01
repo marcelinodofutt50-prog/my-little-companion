@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { markRecoveryVerified } from "@/lib/license.functions";
 import { isEmailRateLimitError } from "@/lib/auth-email-errors";
+import { markRecoveryCodeSent, getPendingRecoveryCode, clearPendingRecoveryCode } from "@/lib/pending-recovery-code";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -41,14 +42,27 @@ export function AccountProtectionDialog({
 
   useEffect(() => {
     if (!open) return;
-    setStep("intro"); setCode(""); setSavedAck(false);
-    void supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? ""));
+    void supabase.auth.getUser().then(({ data }) => {
+      const mail = data.user?.email ?? "";
+      setEmail(mail);
+      // Retomada: se um código já foi enviado nesta sessão pra esta conta,
+      // volta direto pra tela do código (não reseta ao voltar do e-mail).
+      const pending = getPendingRecoveryCode();
+      if (pending && pending.email === mail) {
+        setStep("code");
+        setSavedAck(true);
+        const remaining = Math.max(0, 60 - Math.floor((Date.now() - pending.at) / 1000));
+        if (remaining > 0) startCooldown(remaining); else setCooldown(0);
+      } else {
+        setStep("intro"); setCode(""); setSavedAck(false);
+      }
+    });
   }, [open]);
 
   useEffect(() => () => { if (timer.current) clearInterval(timer.current); }, []);
 
-  const startCooldown = () => {
-    setCooldown(60);
+  const startCooldown = (secs = 60) => {
+    setCooldown(secs);
     if (timer.current) clearInterval(timer.current);
     timer.current = setInterval(() => {
       setCooldown((c) => {
@@ -75,6 +89,7 @@ export function AccountProtectionDialog({
         if (import.meta.env.DEV) console.error("reauthenticate() falhou:", error);
         return;
       }
+      markRecoveryCodeSent(email);
       setStep("code");
       startCooldown();
       toast.success("Enviamos um código de 6 dígitos para o seu e-mail. Confira a caixa de entrada e o spam.");
@@ -98,6 +113,7 @@ export function AccountProtectionDialog({
         return;
       }
       await markVerified({ data: {} });
+      clearPendingRecoveryCode();
       toast.success("Conta protegida! Agora é só resgatar seu teste. ✅");
       onVerified();
       onOpenChange(false);
@@ -175,7 +191,7 @@ export function AccountProtectionDialog({
             <div className="flex items-center justify-between text-xs">
               <button
                 type="button"
-                onClick={() => { setStep("intro"); setCode(""); }}
+                onClick={() => { clearPendingRecoveryCode(); setStep("intro"); setCode(""); }}
                 className="text-muted-foreground hover:text-foreground"
               >
                 Voltar

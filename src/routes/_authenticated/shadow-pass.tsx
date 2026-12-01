@@ -28,6 +28,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { generateTrial } from '@/lib/license.functions';
 import { AccountProtectionDialog } from '@/components/AccountProtectionDialog';
+import { getPendingRecoveryCode, clearPendingRecoveryCode } from '@/lib/pending-recovery-code';
 import { TrialConsentDialog } from '@/components/TrialConsentDialog';
 import { getDeviceSignature } from '@/lib/device-signature';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -1128,7 +1129,7 @@ function TrialActivationButton() {
   const [step, setStep] = useState<'idle' | 'yaarsa' | 'login' | 'trial' | 'success' | 'error'>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [consentOpen, setConsentOpen] = useState(false);
-  const [protectOpen, setProtectOpen] = useState(false);
+  const [protectOpen, setProtectOpen] = useState(() => !!getPendingRecoveryCode());
   const pendingConsent = useRef<string | null>(null);
 
   const handleActivate = async (consentId: string) => {
@@ -1174,7 +1175,7 @@ function TrialActivationButton() {
       <TrialConsentDialog open={consentOpen} onOpenChange={setConsentOpen} onAccepted={(id) => void handleActivate(id)} />
       <AccountProtectionDialog
         open={protectOpen}
-        onOpenChange={setProtectOpen}
+        onOpenChange={(o) => { setProtectOpen(o); if (!o) clearPendingRecoveryCode(); }}
         onVerified={() => { if (pendingConsent.current) void handleActivate(pendingConsent.current); }}
       />
       <Button 
