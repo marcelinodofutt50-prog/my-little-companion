@@ -55,6 +55,7 @@ import {
   Check,
   Hash,
   MessageSquarePlus,
+  Sparkles,
 } from "lucide-react";
 import { buildTrainingReply, buildVisualErrorReply } from "@/lib/support-canned";
 import { Button } from "@/components/ui/button";
@@ -62,6 +63,9 @@ import { Button } from "@/components/ui/button";
 /** Respostas rápidas para o atendente inserir no composer (editáveis antes de enviar). */
 const QUICK_REPLIES: { label: string; build: () => string }[] = [
   { label: "Saudação", build: () => "Olá! Sou do suporte Shadow. Como posso te ajudar hoje? ⚡" },
+  { label: "Pedir dados", build: () => "Pra eu te ajudar certinho, me manda por favor:\n1. O e-mail do painel (BTmob)\n2. Um print do erro que aparece\nAssim consigo verificar aqui no sistema. 🙏" },
+  { label: "Aguarde", build: () => "Só um instante, estou verificando isso aqui no sistema pra você. 🔎" },
+  { label: "Atualizar", build: () => "Faz o seguinte: atualiza a página (puxa de cima pra baixo no celular ou aperta F5 no PC) e me diz se a sua licença apareceu aí." },
   { label: "Treinamento", build: buildTrainingReply },
   { label: "Network error", build: buildVisualErrorReply },
   { label: "Encerrar", build: () => "Posso ajudar em mais alguma coisa? Se estiver tudo certo, encerro o atendimento por aqui — qualquer coisa é só chamar. 🙏" },
@@ -79,7 +83,7 @@ import {
   mediaKind,
   safeMediaFileName,
 } from "@/lib/support-media";
-import { refineSupportReply } from "@/lib/support-refine.functions";
+import { refineSupportReply, suggestSupportReply } from "@/lib/support-refine.functions";
 
 type RefineTone = "formal" | "empatico" | "direto";
 
@@ -429,6 +433,30 @@ export function SupportChat({
     markSeenFn({ data: { threadId } }).catch(() => {});
   };
   const refineFn = useServerFn(refineSupportReply);
+  const suggestFn = useServerFn(suggestSupportReply);
+  const [suggesting, setSuggesting] = useState(false);
+
+  // Gera uma resposta do zero a partir do contexto e coloca no campo pra revisar.
+  const handleSuggest = async () => {
+    if (suggesting || refining) return;
+    const originalBody = body;
+    const isCurrent = refineRequest.current.begin();
+    setSuggesting(true);
+    try {
+      const res: any = await suggestFn({ data: { threadId } });
+      if (!isCurrent() || !isActiveConversation() || bodyRef.current !== originalBody) return;
+      if (res?.text) {
+        if (originalBody.trim()) setPreRefine(originalBody);
+        setBody(res.text);
+        toast.success("Sugestão gerada — revise e edite antes de enviar.");
+      }
+    } catch (e: any) {
+      if (!isCurrent() || !isActiveConversation()) return;
+      toast.error(e?.message || "Não foi possível sugerir uma resposta agora.");
+    } finally {
+      if (isCurrent()) setSuggesting(false);
+    }
+  };
 
   const handleRefine = async (tone: RefineTone) => {
     const draft = body.trim();
@@ -1411,6 +1439,21 @@ export function SupportChat({
               </ToolbarGroup>
             )}
             {isAdmin && (
+              <>
+              <ToolbarGroup label="Sugerir resposta com IA">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={suggesting || refining !== null}
+                  onClick={() => void handleSuggest()}
+                  className={toolbarItem}
+                  title="Gera uma resposta a partir da conversa para você revisar antes de enviar"
+                >
+                  {suggesting ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
+                  Sugerir resposta
+                </Button>
+              </ToolbarGroup>
               <ToolbarGroup className="ml-auto" label="Reformular com IA">
                 <ToolbarLabel className="px-2.5">Reformular com IA</ToolbarLabel>
                 {REFINE_TONES.map((t) => (
@@ -1419,7 +1462,7 @@ export function SupportChat({
                     type="button"
                     size="sm"
                     variant="ghost"
-                    disabled={!body.trim() || refining !== null}
+                    disabled={!body.trim() || refining !== null || suggesting}
                     onClick={() => handleRefine(t.tone)}
                     className={toolbarItem}
                   >
@@ -1447,6 +1490,7 @@ export function SupportChat({
                   </Button>
                 )}
               </ToolbarGroup>
+              </>
             )}
           </div>
         )}
@@ -1489,6 +1533,12 @@ export function SupportChat({
             }}
             onFocus={() => { if (isMobile) window.setTimeout(() => scrollToBottom(), 250); }}
             onKeyDown={(e) => {
+              // Esc cancela a resposta (reply) em andamento.
+              if (e.key === "Escape" && replyTo) {
+                e.preventDefault();
+                setReplyTo(null);
+                return;
+              }
               // No celular, Enter quebra linha (envio só pelo botão) — evita
               // mandar mensagem sem querer com o teclado do telefone.
               // isComposing: teclados com acento/IME não podem enviar no meio da palavra.
