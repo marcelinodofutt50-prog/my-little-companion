@@ -1,5 +1,10 @@
 # Roadmap (pedido em 17 partes, ordem P0→P4)
 
+## Current requests — audio and Cloud environment
+- [x] Environment: existing public .env matches managed Cloud; browser configuration is valid and warning did not reproduce. Removed server FILES_* override and browser/server host assumptions; 4 regression tests passed. Managed client/.env/.gitignore untouched; no secrets added.
+- [ ] Restore live Cloud connectivity: hosted database is paused; managed credential repair also failed. Requires resuming Cloud before connected verification. Existing unrelated generated-schema type errors remain; no full-build success claimed.
+- [ ] Improve chat audio recording/playback after the preview connection is restored; held to honor the latest request for environment-only changes.
+
 ## Pedido 23/11 — banner ainda quebrado
 - [x] Reproduzido no preview: a arte externa respondia 200, mas o anúncio dependia desse único endereço e o botão de fechar ficava no canto da tela. Adicionada alternativa no mesmo domínio, remoção da faixa somente se ambas falharem e botão preso à arte; tamanho de 160 px mantido.
 - [x] Navegador: carregamento normal e falha externa simulada exibem a arte completa (1536×864 naturais); falha das duas rotas remove a faixa vazia; botão dentro da imagem e nenhum erro de página. Build e validação de assets OK.

@@ -62,3 +62,4 @@
 - Purchase-record mutations use account-actions independently of list refresh generations; candidate reads use a separate generation so refreshing cannot strand a save lock or restore cancelled attachments.
 - Connect to the FILES production DB with PGSSLMODE=verify-full and Supabase's public root CA (prod-ca-2021.crt); this validates TLS without bypassing certificates.
 - Header nav shows at xl; admin chat controls follow container width. Why: portrait screens clipped them.
+- Keep Cloud bindings authoritative, not FILES_* or browser proxy values, to prevent cross-project access.
