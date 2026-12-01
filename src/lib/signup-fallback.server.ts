@@ -18,17 +18,9 @@ export type FallbackSignupResult = {
   reason?: string;
 };
 
-async function findUserByEmail(email: string) {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  for (let page = 1; page <= 10; page++) {
-    const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 200 });
-    if (error) return null;
-    const users = data?.users ?? [];
-    const found = users.find((u: any) => (u.email ?? "").toLowerCase() === email);
-    if (found) return found;
-    if (users.length < 200) break;
-  }
-  return null;
+async function userExistsByEmail(email: string): Promise<boolean> {
+  const { resolveAuthUserIdByEmail } = await import("@/lib/auth-user-lookup.server");
+  return (await resolveAuthUserIdByEmail(email)) !== null;
 }
 
 export async function createAccountFallback(
@@ -52,7 +44,7 @@ export async function createAccountFallback(
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const existing = await findUserByEmail(email);
+    const existing = await userExistsByEmail(email);
     if (existing) return { ok: false, exists: true, reason: "already_exists" };
 
     const { data, error } = await supabaseAdmin.auth.admin.createUser({
