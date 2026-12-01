@@ -104,7 +104,7 @@ export function AdminMobileNav({ groups, primary, tab, onChange, badges }: Props
                   {item.label}
                 </span>
                 {badge > 0 && (
-                  <span className="absolute right-2 top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-red-500 px-1 font-mono text-[9px] text-white">
+                  <span className="absolute right-2 top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 font-mono text-[9px] text-destructive-foreground">
                     {badge > 9 ? "9+" : badge}
                   </span>
                 )}
@@ -207,7 +207,7 @@ export function AdminMobileNav({ groups, primary, tab, onChange, badges }: Props
                           <span className="truncate text-[9px] text-muted-foreground">{item.hint}</span>
                         )}
                         {badge > 0 && (
-                          <span className="absolute right-2 top-2 grid h-4 min-w-4 place-items-center rounded-full bg-red-500 px-1 font-mono text-[9px] text-white">
+                          <span className="absolute right-2 top-2 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 font-mono text-[9px] text-destructive-foreground">
                             {badge > 9 ? "9+" : badge}
                           </span>
                         )}
