@@ -1076,11 +1076,11 @@ function ShadowPassPage() {
                 <CardTitle className="text-lg font-mono uppercase tracking-tight flex items-center gap-2">
                   <Zap className="h-5 w-5 text-primary" /> Play Protect Trial
                 </CardTitle>
-                <CardDescription className="text-xs uppercase font-mono opacity-50">Mensal · VIP+</CardDescription>
+                <CardDescription className="text-xs uppercase font-mono opacity-50">Boas-vindas · Conta nova</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  Resgate 1 dia gratuito de Bypass Play Protect uma vez por mês para testar novos vetores de ataque.
+                  Acabou de criar sua conta? Resgate um teste grátis do Bypass Play Protect nas primeiras 24 horas para experimentar antes de assinar. Uma vez por conta.
                 </p>
                 <TrialActivationButton />
               </CardContent>
