@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { markRecoveryVerified } from "@/lib/license.functions";
 import { isEmailRateLimitError } from "@/lib/auth-email-errors";
 import { markRecoveryCodeSent, getPendingRecoveryCode, clearPendingRecoveryCode } from "@/lib/pending-recovery-code";
+import { maskEmail, webmailUrl } from "@/lib/email-display";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -39,6 +40,16 @@ export function AccountProtectionDialog({
   const [verifying, setVerifying] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const codeRef = useRef<HTMLInputElement>(null);
+
+  // Foca o campo assim que entra na etapa do código (inclui a retomada ao voltar
+  // do e-mail), pra já poder digitar/colar sem clicar.
+  useEffect(() => {
+    if (open && step === "code") {
+      const t = window.setTimeout(() => codeRef.current?.focus(), 80);
+      return () => window.clearTimeout(t);
+    }
+  }, [open, step]);
 
   useEffect(() => {
     if (!open) return;
@@ -101,8 +112,9 @@ export function AccountProtectionDialog({
     }
   };
 
-  const verify = async () => {
-    const token = code.replace(/\D/g, "").slice(0, 6);
+  const verify = async (tokenArg?: string) => {
+    if (verifying) return;
+    const token = (tokenArg ?? code).replace(/\D/g, "").slice(0, 6);
     if (token.length !== 6) { toast.error("O código tem 6 dígitos."); return; }
     if (!email) { toast.error("Reabra esta janela para confirmar seu e-mail."); return; }
     setVerifying(true);
@@ -159,9 +171,9 @@ export function AccountProtectionDialog({
               />
               <span>Já guardei meu e-mail e minha senha em um lugar seguro (anotados ou no gerenciador de senhas).</span>
             </label>
-            <Button onClick={sendCode} disabled={sending || !savedAck || !email} className="w-full">
+            <Button onClick={() => void sendCode()} disabled={sending || !savedAck || !email} className="w-full">
               {sending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Mail className="mr-1.5 h-4 w-4" />}
-              Enviar código para o meu e-mail
+              {email ? `Enviar código para ${maskEmail(email)}` : "Enviar código para o meu e-mail"}
             </Button>
             <p className="text-[11px] text-muted-foreground">
               Não recebe mais e-mail nesse endereço? Troque o e-mail da conta antes de continuar, ou fale com o suporte.
@@ -174,16 +186,32 @@ export function AccountProtectionDialog({
               Isso confirma que você recebe nossos e-mails — sua recuperação está garantida.
             </p>
             <Input
+              ref={codeRef}
               type="text"
               inputMode="numeric"
               autoComplete="one-time-code"
               maxLength={6}
               placeholder="000000"
               value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              onChange={(e) => {
+                const next = e.target.value.replace(/\D/g, "").slice(0, 6);
+                setCode(next);
+                // Envia sozinho ao completar os 6 dígitos (digitou ou colou).
+                if (next.length === 6) void verify(next);
+              }}
               onKeyDown={(e) => e.key === "Enter" && verify()}
               className="text-center font-mono text-xl tracking-[0.4em]"
             />
+            {webmailUrl(email) && (
+              <a
+                href={webmailUrl(email) as string}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
+              >
+                <Mail className="h-3.5 w-3.5" /> Abrir meu e-mail para pegar o código
+              </a>
+            )}
             <Button onClick={verify} disabled={verifying || code.length !== 6} className="w-full">
               {verifying ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Check className="mr-1.5 h-4 w-4" />}
               Confirmar e proteger minha conta
