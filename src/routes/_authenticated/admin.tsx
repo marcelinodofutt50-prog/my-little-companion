@@ -1,4 +1,5 @@
 import { AdminLicenseActionDialog, type LicenseActionTarget } from "@/components/admin/AdminLicenseActionDialog";
+import { useStepUpMfa } from "@/components/StepUpMfaDialog";
 import { adminLicenseStatus, isAdminLicenseArchived, matchesAdminLicenseSearch, type AdminLicenseStatus } from "@/lib/admin-license-list";
 import { SupportStatsPanel } from "@/components/support/SupportStatsPanel";
 import { AdminDailySummary } from "@/components/AdminDailySummary";
@@ -392,6 +393,7 @@ function AdminPage() {
   const [staffEmail, setStaffEmail] = useState("");
   const [staffBusy, setStaffBusy] = useState(false);
   const setRoleFn = useServerFn(adminSetRole);
+  const { runWithStepUp, dialog: roleStepUpDialog } = useStepUpMfa();
   const renewFn = useServerFn(adminRenewClientServer);
   const recreateFn = useServerFn(adminRecreateLicense);
   const fixBugFn = useServerFn(adminFixLoginBug);
@@ -773,7 +775,7 @@ function AdminPage() {
   async function setRole(userId: string, role: "admin" | "moderator" | "support" | "user") {
     const label = role === "admin" ? "Admin" : role === "moderator" ? "Suporte" : "Cliente";
     try {
-      await setRoleFn({ data: { userId, role } });
+      await runWithStepUp(() => setRoleFn({ data: { userId, role } }));
       setRoles((await rolesFn()) as any);
       toast.success(`Cargo atualizado para ${label}`, {
         description:
@@ -792,7 +794,7 @@ function AdminPage() {
     if (!email || staffBusy) return;
     setStaffBusy(true);
     try {
-      const r: any = await setRoleEmailFn({ data: { email, role } });
+      const r: any = await runWithStepUp(() => setRoleEmailFn({ data: { email, role } }));
       setRoles((await rolesFn()) as any);
       setStaffEmail("");
       toast.success(
@@ -913,6 +915,7 @@ function AdminPage() {
 
   return (
     <div className="admin-enterprise min-h-screen bg-background">
+      {roleStepUpDialog}
       <SiteHeader />
       <main className="mx-auto w-full max-w-[1520px] overflow-x-hidden px-3 pb-24 pt-4 sm:px-5 sm:py-6 lg:pb-8">
         {/* HEADER BAR */}
@@ -4217,6 +4220,7 @@ function IssueLicensePanel({
   compact?: boolean;
 }) {
   const issueFn = useServerFn(adminCreateLicenseForClient);
+  const { runWithStepUp, dialog: stepUpDialog } = useStepUpMfa();
   const [email, setEmail] = useState(initialEmail ?? "");
   const [plan, setPlan] = useState<"login-7d" | "login-30d" | "login-lifetime">("login-30d");
   const [panel, setPanel] = useState<"v455" | "v457" | "v46" | "auto">("auto");
@@ -4254,7 +4258,7 @@ function IssueLicensePanel({
     setBusy(true);
     setResult(null);
     try {
-      const r = await issueFn({
+      const r = await runWithStepUp(() => issueFn({
         data: {
           userEmail: email.trim().toLowerCase(),
           planSlug: plan,
@@ -4264,7 +4268,7 @@ function IssueLicensePanel({
           legacyServerFeeBrl: isLegacy ? Number(fee) || 250 : undefined,
           postToThreadId: postToThread && initialThreadId ? initialThreadId : undefined,
         },
-      });
+      }));
       setResult(r);
       toast.success(
         `Licença emitida (${tierLabel(r.version_tier as VersionTier)})${r.invited ? " · convite enviado" : ""}`,
@@ -4281,6 +4285,7 @@ function IssueLicensePanel({
 
   return (
     <div className={compact ? "" : "terminal-card scanlines relative p-5"}>
+      {stepUpDialog}
       {!compact && (
         <div className="mb-4 flex items-center justify-between gap-2 border-b border-border/20 pb-3">
           <div className="flex items-center gap-2">

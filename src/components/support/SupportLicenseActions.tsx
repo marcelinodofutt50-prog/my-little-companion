@@ -49,6 +49,7 @@ import { cn } from "@/lib/utils";
 import { adminReplaceUserTrial, adminCreateLicenseForClient, adminHealUserLogins } from "@/lib/admin.functions";
 import { adminAttachReceiptForUser } from "@/lib/purchase-evidence.functions";
 import { adminSetGangstarAccess, adminGetGangstarAccess } from "@/lib/gangstar.functions";
+import { useStepUpMfa } from "@/components/StepUpMfaDialog";
 import { Gamepad2 } from "lucide-react";
 
 /**
@@ -98,6 +99,8 @@ export function SupportLicenseActions({
   const setGangstar = useServerFn(adminSetGangstarAccess);
   const getGangstar = useServerFn(adminGetGangstarAccess);
 
+  const { runWithStepUp, dialog: stepUpDialog } = useStepUpMfa();
+
   const [gangstar, setGangstarState] = useState<boolean | null>(null);
   const [gangstarBusy, setGangstarBusy] = useState(false);
 
@@ -121,7 +124,7 @@ export function SupportLicenseActions({
   const doRecreateTrial = async () => {
     setTrialBusy(true);
     try {
-      await replaceTrial({ data: { userId, postToThreadId: threadId } });
+      await runWithStepUp(() => replaceTrial({ data: { userId, postToThreadId: threadId } }));
       toast.success("Trial recriada — o cliente vê as novas credenciais no painel dele.");
       setTrialOpen(false);
       onDone?.();
@@ -203,9 +206,9 @@ export function SupportLicenseActions({
         await attachReceipt({ data: { userId, filename: file.name, base64, payerName: email ?? undefined } });
       }
       // 2) Emite a licença e posta as credenciais na conversa.
-      await createLicense({
+      await runWithStepUp(() => createLicense({
         data: { userEmail: email, planSlug: plan as any, postToThreadId: threadId },
-      });
+      }));
       toast.success(
         file ? "Comprovante anexado e licença emitida na conversa." : "Licença emitida — credenciais enviadas na conversa.",
       );
@@ -221,6 +224,7 @@ export function SupportLicenseActions({
 
   return (
     <>
+      {stepUpDialog}
       <ToolbarGroup label="Funções de mod">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

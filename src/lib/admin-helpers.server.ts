@@ -12,6 +12,16 @@ export async function assertStaff(ctx: { supabase: any; userId: string }) {
   await assertStaffRole(ctx);
 }
 
+/**
+ * Blindagem de ação DESTRUTIVA: exige 2FA fresco (aal2) na sessão — dispositivo
+ * confiável não basta. Lança "NEEDS_FRESH_MFA" pra UI pedir o código e elevar.
+ * Use JUNTO de assertAdmin/assertStaff, nunca no lugar deles.
+ */
+export async function assertFreshMfa(ctx: { supabase: any; userId: string }) {
+  const { assertFreshMfa: impl } = await import("@/lib/roles.server");
+  await impl(ctx);
+}
+
 export async function resolveOrInviteUser(email: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: existing } = await supabaseAdmin

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AdminBanDetail } from "@/components/AdminBanDetail";
 import { adminBanUser, adminListBans, adminSetBanMultiplier, adminUnbanUser } from "@/lib/ban.functions";
+import { useStepUpMfa } from "@/components/StepUpMfaDialog";
 
 export function AdminBansPanel() {
   const qc = useQueryClient();
@@ -14,6 +15,7 @@ export function AdminBansPanel() {
   const ban = useServerFn(adminBanUser);
   const unban = useServerFn(adminUnbanUser);
   const setMult = useServerFn(adminSetBanMultiplier);
+  const { runWithStepUp, dialog: stepUpDialog } = useStepUpMfa();
   const { data, isLoading, error } = useQuery({ queryKey: ["admin-bans"], queryFn: () => list() });
   const [email, setEmail] = useState("");
   const [reason, setReason] = useState("");
@@ -38,6 +40,7 @@ export function AdminBansPanel() {
 
   return (
     <section className="enterprise-surface overflow-hidden">
+      {stepUpDialog}
       <div className="flex items-center justify-between border-b border-border/50 px-5 py-4">
         <div>
           <h2 className="font-mono text-sm font-bold uppercase">Clientes Bloqueados</h2>
@@ -52,7 +55,7 @@ export function AdminBansPanel() {
           <Button
             variant="destructive"
             disabled={busy || !email || reason.length < 3}
-            onClick={() => void run(() => ban({ data: { email, reason, multiplier: 1.5 } }), "Conta banida").then(() => { setEmail(""); setReason(""); })}
+            onClick={() => void run(() => runWithStepUp(() => ban({ data: { email, reason, multiplier: 1.5 } })), "Conta banida").then(() => { setEmail(""); setReason(""); })}
           >
             Banir manualmente
           </Button>

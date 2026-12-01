@@ -68,6 +68,19 @@ export async function assertAdminRole(ctx: { supabase: any; userId: string }) {
   }
 }
 
+/**
+ * Blindagem de ação DESTRUTIVA: exige 2FA FRESCO (aal2) na sessão atual —
+ * dispositivo confiável NÃO basta. Lança "NEEDS_FRESH_MFA" quando a sessão
+ * ainda está em aal1 (ex.: num aparelho lembrado), pra UI pedir o código e
+ * elevar a sessão uma única vez. Quem nunca ativou 2FA não é bloqueado aqui
+ * (o assertAdminRole já cobre isso), mas admin com 2FA tem que provar.
+ */
+export async function assertFreshMfa(ctx: { supabase: any; userId: string }) {
+  const { data: ok, error } = await ctx.supabase.rpc("mfa_stepup_ok");
+  if (error) throw new Error("Não foi possível verificar o 2FA. Recarregue e tente de novo.");
+  if (!ok) throw new Error("NEEDS_FRESH_MFA");
+}
+
 export async function assertStaffRole(ctx: { supabase: any; userId: string }) {
   const { isStaff } = await resolveRoles(ctx);
   if (!isStaff) throw new Error("Forbidden");

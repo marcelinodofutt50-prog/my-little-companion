@@ -80,6 +80,8 @@ export const adminBanUser = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await requireAdmin(context);
+    const { assertFreshMfa } = await import("@/lib/admin-helpers.server");
+    await assertFreshMfa(context); // banir manualmente = destrutivo: 2FA fresco
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db = supabaseAdmin as any;
     const { data: prof } = await db.from("profiles").select("id").ilike("email", data.email).maybeSingle();

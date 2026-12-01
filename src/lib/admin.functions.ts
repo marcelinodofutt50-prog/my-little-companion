@@ -5,7 +5,7 @@ import { generateText } from "ai";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { tierFromPlanSlug, type VersionTier } from "@/lib/plans";
 import { createGeminiProvider } from "./gemini-provider.server";
-import { assertAdmin, assertStaff, resolveOrInviteUser } from "@/lib/admin-helpers.server";
+import { assertAdmin, assertStaff, assertFreshMfa, resolveOrInviteUser } from "@/lib/admin-helpers.server";
 import { computeExpiries, nextDay20, nextDay20Date, CreateLicenseInput, RegisterLegacyInput } from "@/lib/admin-shared";
 import { trackSchemaFailure } from "./tutorials.functions";
 
@@ -739,6 +739,7 @@ export const adminSetRole = createServerFn({ method: "POST" })
   }).parse(i))
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
+    await assertFreshMfa(context); // dar cargo = destrutivo: exige 2FA fresco
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     // Wipe existing roles, then insert the new one
     const del = await supabaseAdmin.from("user_roles").delete().eq("user_id", data.userId);
@@ -764,6 +765,7 @@ export const adminSetRoleByEmail = createServerFn({ method: "POST" })
   }).parse(i))
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
+    await assertFreshMfa(context); // dar cargo por e-mail = destrutivo: 2FA fresco
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const email = data.email.toLowerCase();
     const { data: prof } = await supabaseAdmin
@@ -875,6 +877,7 @@ export const adminReplaceUserTrial = createServerFn({ method: "POST" })
   .validator((i: unknown) => z.object({ userId: z.string().uuid(), postToThreadId: z.string().uuid().optional() }).parse(i))
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
+    await assertFreshMfa(context); // recriar trial = destrutivo: 2FA fresco
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { yaarsaCreateAccount, yaarsaRemoveAccount, generateCredentials, encrypt, resolveTrialPanel } = await import("./yaarsa.server");
 
@@ -1043,7 +1046,8 @@ export const adminCreateLicenseForClient = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     try {
       await assertStaff(context);
-    
+      await assertFreshMfa(context); // emitir licença = destrutivo: 2FA fresco
+
     // Verificação de Cota para Staff (Moderadores) - Admins ignoram
     const { isAdmin } = await (await import("@/lib/roles.server")).resolveRoles(context);
     if (!isAdmin) {

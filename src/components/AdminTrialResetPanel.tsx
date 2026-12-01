@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { adminFindUsers, adminReplaceUserTrial } from "@/lib/admin.functions";
 import { adminGetTrialPanel } from "@/lib/panel-servers.functions";
+import { useStepUpMfa } from "@/components/StepUpMfaDialog";
 
 const PANEL_LABEL: Record<string, string> = { v455: "Servidor 4.5.5", v457: "Servidor 4.5.7", v46: "Servidor 4.6" };
 const panelLabel = (p?: string | null) => (p ? PANEL_LABEL[p] ?? p : "—");
@@ -52,6 +53,7 @@ export function AdminTrialResetPanel() {
   const findFn = useServerFn(adminFindUsers);
   const replaceFn = useServerFn(adminReplaceUserTrial);
   const getTrialPanelFn = useServerFn(adminGetTrialPanel);
+  const { runWithStepUp, dialog: stepUpDialog } = useStepUpMfa();
 
   // Mostra em qual servidor os próximos trials serão criados (e avisa se o
   // escolhido estiver fora do ar), pra não gerar login no painel errado.
@@ -83,7 +85,7 @@ export function AdminTrialResetPanel() {
     const label = u.display_name || u.email || "cliente";
     const toastId = toast.loading(`Recriando trial de ${label}...`);
     try {
-      const res: any = await replaceFn({ data: { userId: u.id } });
+      const res: any = await runWithStepUp(() => replaceFn({ data: { userId: u.id } }));
       setResult((prev) => ({ ...prev, [u.id]: { ...res.credentials, expires_at: res.expires_at, panel: res.panel } }));
       toast.success("Trial recriado com sucesso", {
         id: toastId,
@@ -134,6 +136,7 @@ export function AdminTrialResetPanel() {
 
   return (
     <div className="rounded-lg border border-border/50 bg-card/40 p-4 sm:p-5">
+      {stepUpDialog}
       <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-neon">
         <RefreshCcw className="h-3.5 w-3.5" /> reset de trial
       </div>
