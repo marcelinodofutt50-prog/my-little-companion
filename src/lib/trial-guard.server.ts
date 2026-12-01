@@ -55,32 +55,17 @@ export async function evaluateTrial(input: {
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // 1) Conta antiga que nunca comprou não pode "descobrir" um trial novo:
-    //    o teste é só para contas novas (primeiras 72h de vida).
-    // A data de criação oficial vem do login (auth). O perfil pode ainda não
-    // existir ou ter data diferente no banco novo — antes isso bloqueava
-    // contas recém-criadas por engano.
+    // Carrega o e-mail do perfil (usado nos logs de bloqueio).
+    // NOTA: a trava de "conta criada nas últimas 24h" foi REMOVIDA — contas
+    // existentes (ex.: cliente de 22 dias que nunca usou o teste) também podem
+    // resgatar. O abuso continua barrado por "1 teste por conta" (abaixo) e
+    // pelo motor antifraude (aparelho/IP/e-mail canônico, Camada 2).
     const { data: profile } = await supabaseAdmin
       .from("profiles")
-      .select("created_at, email")
+      .select("email")
       .eq("id", input.userId)
       .maybeSingle();
-    let createdAt: string | null = null;
-    try {
-      const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(input.userId);
-      createdAt = authUser?.user?.created_at ?? null;
-    } catch { /* usa o perfil abaixo */ }
-    createdAt = createdAt ?? profile?.created_at ?? null;
     const email = profile?.email ?? input.email ?? null;
-    if (!createdAt) throw new Error("Não foi possível validar a criação da conta.");
-
-    const accountAgeMs = Date.now() - new Date(createdAt).getTime();
-    // Folga de 1h para diferença de relógio / cadastro feito perto do limite.
-    if (!Number.isFinite(accountAgeMs) || accountAgeMs > 25 * 60 * 60 * 1000) {
-      const reason = "O teste é exclusivo para contas criadas nas últimas 24 horas.";
-      await logBlock({ userId: input.userId, ipHash, email, reason });
-      return { allowed: false, reason, ipHash, userAgent };
-    }
 
     const { data: previousTrial, error: previousTrialError } = await supabaseAdmin
       .from("trials")
