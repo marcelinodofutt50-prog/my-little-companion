@@ -62,13 +62,27 @@ export function AccountProtectionDialog({
     try {
       const { error } = await supabase.auth.reauthenticate();
       if (error) {
-        toast.error("Não foi possível enviar o código agora. Tente de novo em instantes.");
+        // Causa mais comum em produção: limite de envio de e-mail do provedor
+        // (429 / over_email_send_rate_limit). Orienta a aguardar em vez de um
+        // erro genérico, e segura o botão num cooldown pra não piorar o limite.
+        const rateLimited =
+          (error as any)?.status === 429 ||
+          (error as any)?.code === "over_email_send_rate_limit" ||
+          /rate limit|over_email_send_rate_limit/i.test(error.message ?? "");
+        if (rateLimited) {
+          startCooldown();
+          toast.error("Muitos códigos foram pedidos agora há pouco. Aguarde cerca de 1 minuto e toque em enviar de novo.");
+        } else {
+          toast.error("Não foi possível enviar o código agora. Tente de novo em instantes.");
+        }
+        if (import.meta.env.DEV) console.error("reauthenticate() falhou:", error);
         return;
       }
       setStep("code");
       startCooldown();
       toast.success("Enviamos um código de 6 dígitos para o seu e-mail. Confira a caixa de entrada e o spam.");
-    } catch {
+    } catch (e) {
+      if (import.meta.env.DEV) console.error("reauthenticate() exceção:", e);
       toast.error("Falha ao enviar o código. Tente de novo.");
     } finally {
       setSending(false);
