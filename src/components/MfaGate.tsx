@@ -28,15 +28,23 @@ export function MfaGate({ children }: { children?: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [trust, setTrust] = useState(false);
+  // Último usuário conferido: evita reverificar (e piscar a tela) em eventos
+  // SIGNED_IN repetidos do mesmo usuário, que o Supabase dispara ao focar a aba.
+  const lastUserIdRef = useRef<string | null>(null);
 
-  async function check() {
+  // `silent`: reverificação em segundo plano — NÃO mostra a tela "checking"
+  // (que desmontaria o conteúdo e resetaria o app). Só assume o gate se o 2FA
+  // realmente for exigido; se der erro, mantém o conteúdo como está.
+  async function check(opts?: { silent?: boolean }) {
+    const silent = opts?.silent ?? false;
     const isCurrent = requests.current.begin();
-    setState("checking");
+    if (!silent) setState("checking");
     setErr(null);
     try {
       // Visitantes continuam vendo as páginas públicas mesmo se a autenticação estiver fora.
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (sessionError) throw sessionError;
+      lastUserIdRef.current = sessionData.session?.user?.id ?? null;
       if (!sessionData.session) {
         if (isCurrent()) {
           setFactorId(null);
@@ -90,15 +98,18 @@ export function MfaGate({ children }: { children?: ReactNode }) {
         setState("required");
       }
     } catch {
-      if (isCurrent()) setState("error");
+      // Numa reverificação silenciosa, um erro (ex.: rede) não deve bloquear a
+      // tela nem derrubar o conteúdo — a sessão segue protegida no servidor.
+      if (isCurrent() && !silent) setState("error");
     }
   }
 
   useEffect(() => {
     void check();
-    const { data } = supabase.auth.onAuthStateChange((event) => {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT") {
         requests.current.cancel();
+        lastUserIdRef.current = null;
         setFactorId(null);
         setCode("");
         setErr(null);
@@ -110,7 +121,14 @@ export function MfaGate({ children }: { children?: ReactNode }) {
         setState("ready");
         return;
       }
-      if (event === "SIGNED_IN" || event === "USER_UPDATED") void check();
+      if (event === "SIGNED_IN" || event === "USER_UPDATED") {
+        // Mesmo usuário (foco da aba, refresh de token): ignora — reverificar
+        // aqui piscava a tela "checking" e resetava o app.
+        const newId = session?.user?.id ?? null;
+        if (newId && newId === lastUserIdRef.current) return;
+        // Troca de conta de verdade: reverifica, mas em segundo plano.
+        void check({ silent: true });
+      }
     });
     return () => {
       requests.current.cancel();
