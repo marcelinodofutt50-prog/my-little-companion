@@ -75,6 +75,17 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
 
   const searchHistoryFn = useServerFn(adminSearchSupportHistory);
 
+  // Correção do bug do Radix: ao fechar um Select/overlay durante um re-render
+  // pesado (ex.: a busca no histórico), o `pointer-events: none` que o Radix põe
+  // no <body> às vezes fica preso e TRAVA todos os cliques — ticket, campo de
+  // data, tudo. Observa o style do body e, se ele ficou "none" sem nenhum
+  // overlay Radix realmente aberto, limpa. Não mexe enquanto há popover aberto.
+  useEffect(() => {
+    const obs = new MutationObserver(() => clearIfStuck());
+    obs.observe(document.body, { attributes: true, attributeFilter: ["style"] });
+    return () => { obs.disconnect(); document.body.style.pointerEvents = ""; };
+  }, []);
+
   // Abertura externa (busca global, ficha do cliente): seleciona a conversa
   // pedida; se ela não está no filtro atual, busca na listagem completa e mescla.
   useEffect(() => {
@@ -136,6 +147,9 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
       setHistoryResults([]);
     } finally {
       if (isCurrent()) setHistoryLoading(false);
+      // Garante que nenhum `pointer-events:none` do Radix ficou preso no body
+      // depois do re-render da busca (quando não há mutação final pro observer).
+      unstickBody();
     }
   };
 
@@ -835,6 +849,25 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
 }
 
 /** Destaca o termo buscado dentro do trecho (sem diferenciar maiúsculas). */
+/** Limpa um `pointer-events:none` preso no <body> pelo Radix, mas só quando
+ *  não há nenhum overlay (Select/Dialog/Menu) realmente aberto na página. */
+function clearIfStuck() {
+  if (typeof document === "undefined") return;
+  if (document.body.style.pointerEvents !== "none") return;
+  const openOverlay = document.querySelector(
+    '[data-radix-popper-content-wrapper],[data-state="open"][role="dialog"],[data-state="open"][role="listbox"],[data-state="open"][role="menu"]',
+  );
+  if (!openOverlay) document.body.style.pointerEvents = "";
+}
+
+/** Reforço temporal: tenta destravar o body logo após o re-render e de novo
+ *  um pouco depois, cobrindo o caso sem mutação final no MutationObserver. */
+function unstickBody() {
+  if (typeof window === "undefined") return;
+  requestAnimationFrame(clearIfStuck);
+  window.setTimeout(clearIfStuck, 150);
+}
+
 function highlight(text: string, term: string) {
   if (!term) return text;
   const esc = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
