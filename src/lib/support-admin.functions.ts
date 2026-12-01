@@ -105,10 +105,19 @@ export const adminSearchSupportHistory = createServerFn({ method: "GET" })
     status: z.enum(["all", "open", "closed"]).default("all"),
     days: z.number().int().min(0).max(3650).default(0),
     who: z.enum(["all", "customer", "staff"]).default("all"),
+    // Intervalo de datas explícito (ISO). Têm prioridade sobre `days` e
+    // definem o limite inferior/superior da busca por created_at/updated_at.
+    from: z.string().datetime().optional(),
+    to: z.string().datetime().optional(),
   }).parse(i))
   .handler(async ({ data, context }) => {
     await assertStaff(context);
-    const since = data.days > 0 ? new Date(Date.now() - data.days * 86400000).toISOString() : null;
+    const sinceDays = data.days > 0 ? new Date(Date.now() - data.days * 86400000).toISOString() : null;
+    // "De" explícito tem prioridade sobre o atalho "últimos N dias"; sem ele,
+    // vale a janela de N dias. Limite superior = "Até" (o fim do dia já vem
+    // embutido no ISO montado pelo cliente).
+    const lower = data.from ?? sinceDays;
+    const upper = data.to ?? null;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const q = data.query.replace(/[%_,()"]/g, " ").trim();
     const pattern = `%${q}%`;
@@ -119,7 +128,8 @@ export const adminSearchSupportHistory = createServerFn({ method: "GET" })
       .select("id, thread_id, body, is_admin, is_system, created_at")
       .ilike("body", pattern)
       .eq("is_system", false);
-    if (since) mq = mq.gte("created_at", since);
+    if (lower) mq = mq.gte("created_at", lower);
+    if (upper) mq = mq.lte("created_at", upper);
     if (data.who === "staff") mq = mq.eq("is_admin", true);
     if (data.who === "customer") mq = mq.eq("is_admin", false);
     const { data: msgs, error: msgErr } = await mq
@@ -129,7 +139,8 @@ export const adminSearchSupportHistory = createServerFn({ method: "GET" })
 
     // 2) Tickets cujo assunto contém o termo
     let sq = supabaseAdmin.from("support_threads").select("id").ilike("subject", pattern);
-    if (since) sq = sq.gte("updated_at", since);
+    if (lower) sq = sq.gte("updated_at", lower);
+    if (upper) sq = sq.lte("updated_at", upper);
     const { data: subjThreads, error: subjErr } = data.who === "all"
       ? await sq.limit(50)
       : { data: [], error: null };

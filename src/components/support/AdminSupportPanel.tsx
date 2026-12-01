@@ -69,6 +69,9 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
   const [histStatus, setHistStatus] = useState<"all" | "open" | "closed">("all");
   const [histDays, setHistDays] = useState(0);
   const [histWho, setHistWho] = useState<"all" | "customer" | "staff">("all");
+  // Intervalo de datas (YYYY-MM-DD, horário local do navegador). Vazio = sem limite.
+  const [histFrom, setHistFrom] = useState("");
+  const [histTo, setHistTo] = useState("");
 
   const searchHistoryFn = useServerFn(adminSearchSupportHistory);
 
@@ -92,13 +95,22 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
 
   /** Busca o termo no conteúdo de TODAS as mensagens antigas (inclusive tickets encerrados). */
   const handleHistorySearch = async (
-    over: { status?: "all" | "open" | "closed"; days?: number; who?: "all" | "customer" | "staff" } = {},
+    over: { status?: "all" | "open" | "closed"; days?: number; who?: "all" | "customer" | "staff"; from?: string; to?: string } = {},
   ) => {
     const q = search.trim();
     if (q.length < 2) {
       toast.error("Digite pelo menos 2 letras para buscar no histórico.");
       return;
     }
+    const fromStr = over.from ?? histFrom;
+    const toStr = over.to ?? histTo;
+    if (fromStr && toStr && fromStr > toStr) {
+      toast.error("A data inicial não pode ser depois da data final.");
+      return;
+    }
+    // Converte o dia local em limites ISO (00:00 e 23:59:59.999 locais).
+    const fromIso = fromStr ? new Date(`${fromStr}T00:00:00`).toISOString() : undefined;
+    const toIso = toStr ? new Date(`${toStr}T23:59:59.999`).toISOString() : undefined;
     setHistoryMode(true);
     const isCurrent = historyRequest.current.begin();
     setHistoryLoading(true);
@@ -111,6 +123,8 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
         status: over.status ?? histStatus,
         days: over.days ?? histDays,
         who: over.who ?? histWho,
+        ...(fromIso ? { from: fromIso } : {}),
+        ...(toIso ? { to: toIso } : {}),
       } });
       if (isCurrent()) setHistoryResults(res?.results ?? []);
     } catch (e: any) {
@@ -438,6 +452,40 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
                   <SelectItem value="staff">Equipe</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+            <div className="grid grid-cols-[1fr_1fr_auto] gap-2 items-end">
+              <label className="flex flex-col gap-1">
+                <span className="text-[9px] font-mono uppercase text-muted-foreground">De</span>
+                <Input
+                  type="date"
+                  value={histFrom}
+                  max={histTo || undefined}
+                  onChange={(e) => { setHistFrom(e.target.value); handleHistorySearch({ from: e.target.value }); }}
+                  className="h-8 text-[10px] font-mono bg-background/40"
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[9px] font-mono uppercase text-muted-foreground">Até</span>
+                <Input
+                  type="date"
+                  value={histTo}
+                  min={histFrom || undefined}
+                  onChange={(e) => { setHistTo(e.target.value); handleHistorySearch({ to: e.target.value }); }}
+                  className="h-8 text-[10px] font-mono bg-background/40"
+                />
+              </label>
+              {(histFrom || histTo) && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => { setHistFrom(""); setHistTo(""); handleHistorySearch({ from: "", to: "" }); }}
+                  className="h-8 text-[10px] font-mono uppercase text-muted-foreground"
+                  title="Limpar o intervalo de datas"
+                >
+                  Limpar
+                </Button>
+              )}
             </div>
             {!historyLoading && historyResults && (
               <div className="text-[10px] font-mono text-muted-foreground uppercase">
