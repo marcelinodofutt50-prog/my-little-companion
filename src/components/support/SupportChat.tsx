@@ -475,6 +475,15 @@ export function SupportChat({
       el.setSelectionRange(el.value.length, el.value.length);
     });
   }, [insertDraft]);
+
+  // Campo cresce com o conteúdo (1 linha → máx), em vez de um bloco fixo que
+  // come a tela no celular. Reage a digitação, templates, reformular e envio.
+  useEffect(() => {
+    const el = textRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = Math.min(el.scrollHeight, 200) + "px";
+  }, [body]);
   // Refs evitam closure velha dentro da assinatura do tempo real.
   const atBottomRef = useRef(true);
   const pendingRef = useRef<PendingMsg[]>([]);
@@ -1478,17 +1487,20 @@ export function SupportChat({
                 void uploadAndSend(file);
               }
             }}
+            onFocus={() => { if (isMobile) window.setTimeout(() => scrollToBottom(), 250); }}
             onKeyDown={(e) => {
+              // No celular, Enter quebra linha (envio só pelo botão) — evita
+              // mandar mensagem sem querer com o teclado do telefone.
               // isComposing: teclados com acento/IME não podem enviar no meio da palavra.
-              if (e.key === "Enter" && !e.shiftKey && !(e.nativeEvent as any).isComposing) {
+              if (e.key === "Enter" && !e.shiftKey && !isMobile && !(e.nativeEvent as any).isComposing) {
                 e.preventDefault();
                 if (body.trim()) handleSend();
               }
 
             }}
-            rows={3}
+            rows={1}
             placeholder="Escreva sua mensagem…"
-            className="w-full min-h-[92px] max-h-[280px] resize-y bg-background/40 text-sm leading-relaxed"
+            className="w-full min-h-[44px] max-h-[200px] resize-none overflow-y-auto bg-background/40 text-sm leading-relaxed"
           />
           {body.length > MAX_BODY - 500 && (
             <span
