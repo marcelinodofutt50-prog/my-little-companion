@@ -99,9 +99,10 @@ function CodeLoginPage() {
 
   const verify = async (tokenArg?: string) => {
     if (verifying) return;
-    const token = (tokenArg ?? code).replace(/\D/g, "").slice(0, 6);
-    if (token.length !== 6) {
-      toast.error("O código tem 6 dígitos.");
+    // Aceita 6 a 8 dígitos (OTP configurável). NÃO cortar em 6 — truncava o de 8.
+    const token = (tokenArg ?? code).replace(/\D/g, "").slice(0, 8);
+    if (token.length < 6) {
+      toast.error("Digite o código completo.");
       return;
     }
     setVerifying(true);

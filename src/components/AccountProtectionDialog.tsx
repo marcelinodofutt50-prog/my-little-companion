@@ -86,26 +86,27 @@ export function AccountProtectionDialog({
   const sendCode = async () => {
     setSending(true);
     try {
-      const { error } = await supabase.auth.reauthenticate();
+      // Usa o OTP por e-mail (amarrado ao e-mail, não à sessão) — mais robusto
+      // que reauthenticate(), que falhava quando o token de sessão renovava. E
+      // usa o template "Magic link or OTP" já personalizado.
+      const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
       if (error) {
-        // Causa mais comum em produção: limite de envio de e-mail do provedor
-        // (429 / over_email_send_rate_limit). Orienta a aguardar em vez de um
-        // erro genérico, e segura o botão num cooldown pra não piorar o limite.
+        // Causa comum: limite de envio de e-mail do provedor (429).
         if (isEmailRateLimitError(error)) {
           startCooldown();
           toast.error("Muitos códigos foram pedidos agora há pouco. Aguarde cerca de 1 minuto e toque em enviar de novo.");
         } else {
           toast.error("Não foi possível enviar o código agora. Tente de novo em instantes.");
         }
-        if (import.meta.env.DEV) console.error("reauthenticate() falhou:", error);
+        if (import.meta.env.DEV) console.error("signInWithOtp() falhou:", error);
         return;
       }
       markRecoveryCodeSent(email);
       setStep("code");
       startCooldown();
-      toast.success("Enviamos um código de 6 dígitos para o seu e-mail. Confira a caixa de entrada e o spam.");
+      toast.success("Enviamos um código para o seu e-mail. Confira a caixa de entrada e o spam.");
     } catch (e) {
-      if (import.meta.env.DEV) console.error("reauthenticate() exceção:", e);
+      if (import.meta.env.DEV) console.error("signInWithOtp() exceção:", e);
       toast.error("Falha ao enviar o código. Tente de novo.");
     } finally {
       setSending(false);
@@ -114,14 +115,16 @@ export function AccountProtectionDialog({
 
   const verify = async (tokenArg?: string) => {
     if (verifying) return;
-    const token = (tokenArg ?? code).replace(/\D/g, "").slice(0, 6);
-    if (token.length !== 6) { toast.error("O código tem 6 dígitos."); return; }
+    // Aceita 6 a 8 dígitos (o OTP do Supabase é configurável). NÃO cortar em 6:
+    // esse corte truncava o código de 8 e causava "inválido".
+    const token = (tokenArg ?? code).replace(/\D/g, "").slice(0, 8);
+    if (token.length < 6) { toast.error("Digite o código completo."); return; }
     if (!email) { toast.error("Reabra esta janela para confirmar seu e-mail."); return; }
     setVerifying(true);
     try {
-      const { error } = await supabase.auth.verifyOtp({ type: "reauthentication", email, token });
+      const { error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
       if (error) {
-        toast.error("Código inválido ou expirado. Peça um novo e tente de novo.");
+        toast.error("Código inválido ou expirado. Peça um novo e use o e-mail mais recente.");
         return;
       }
       await markVerified({ data: {} });
