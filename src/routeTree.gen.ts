@@ -13,11 +13,14 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ContatoRouteImport } from './routes/contato'
+import { Route as CreatorsRouteImport } from './routes/creators'
 import { Route as CryptoRouteImport } from './routes/crypto'
+import { Route as EntrarCodigoRouteImport } from './routes/entrar-codigo'
 import { Route as GangstarRemoteRouteImport } from './routes/gangstar-remote'
 import { Route as IndicacoesRouteImport } from './routes/indicacoes'
 import { Route as MercadoRouteImport } from './routes/mercado'
 import { Route as MigracaoRouteImport } from './routes/migracao'
+import { Route as ObrigadoRouteImport } from './routes/obrigado'
 import { Route as PlanosRouteImport } from './routes/planos'
 import { Route as PresentesRouteImport } from './routes/presentes'
 import { Route as PrimeirosPassosRouteImport } from './routes/primeiros-passos'
@@ -34,6 +37,7 @@ import { Route as AuthenticatedClientesChatRouteImport } from './routes/_authent
 import { Route as AuthenticatedCreatorRouteImport } from './routes/_authenticated/creator'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedFidelidadeRouteImport } from './routes/_authenticated/fidelidade'
+import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
 import { Route as AuthenticatedParceiroRouteImport } from './routes/_authenticated/parceiro'
 import { Route as AuthenticatedPlayProtectRouteImport } from './routes/_authenticated/play-protect'
 import { Route as AuthenticatedShadowPassRouteImport } from './routes/_authenticated/shadow-pass'
@@ -53,6 +57,7 @@ import { Route as AuthenticatedServidorKrakenRouteImport } from './routes/_authe
 import { Route as AuthenticatedServidorStatusRouteImport } from './routes/_authenticated/servidor/status'
 import { Route as ApiApkBuilderIndexRouteImport } from './routes/api/apk-builder/index'
 import { Route as ApiChatLicenseAiRouteImport } from './routes/api/chat/license-ai'
+import { Route as ApiGpSplatRouteImport } from './routes/api/gp/$'
 import { Route as ApiPublicBackendHealthRouteImport } from './routes/api/public/backend-health'
 import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
 import { Route as ApiPublicTutorialsRouteImport } from './routes/api/public/tutorials'
@@ -62,6 +67,7 @@ import { Route as ApiPublicHooksCleanupApkJobsRouteImport } from './routes/api/p
 import { Route as ApiPublicHooksCryptoPollRouteImport } from './routes/api/public/hooks/crypto-poll'
 import { Route as ApiPublicHooksDailyLicenseCheckRouteImport } from './routes/api/public/hooks/daily-license-check'
 import { Route as ApiPublicHooksDailyMaintenanceRouteImport } from './routes/api/public/hooks/daily-maintenance'
+import { Route as ApiPublicHooksEnforceCreatorCadenceRouteImport } from './routes/api/public/hooks/enforce-creator-cadence'
 import { Route as ApiPublicHooksExpireLicensesRouteImport } from './routes/api/public/hooks/expire-licenses'
 import { Route as ApiPublicHooksMigrationWaveEnforceRouteImport } from './routes/api/public/hooks/migration-wave-enforce'
 import { Route as ApiPublicHooksReconcilePendingRouteImport } from './routes/api/public/hooks/reconcile-pending'
@@ -91,9 +97,19 @@ const ContatoRoute = ContatoRouteImport.update({
   path: '/contato',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CreatorsRoute = CreatorsRouteImport.update({
+  id: '/creators',
+  path: '/creators',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CryptoRoute = CryptoRouteImport.update({
   id: '/crypto',
   path: '/crypto',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EntrarCodigoRoute = EntrarCodigoRouteImport.update({
+  id: '/entrar-codigo',
+  path: '/entrar-codigo',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GangstarRemoteRoute = GangstarRemoteRouteImport.update({
@@ -114,6 +130,11 @@ const MercadoRoute = MercadoRouteImport.update({
 const MigracaoRoute = MigracaoRouteImport.update({
   id: '/migracao',
   path: '/migracao',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ObrigadoRoute = ObrigadoRouteImport.update({
+  id: '/obrigado',
+  path: '/obrigado',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PlanosRoute = PlanosRouteImport.update({
@@ -195,6 +216,11 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
 const AuthenticatedFidelidadeRoute = AuthenticatedFidelidadeRouteImport.update({
   id: '/fidelidade',
   path: '/fidelidade',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPainelRoute = AuthenticatedPainelRouteImport.update({
+  id: '/painel',
+  path: '/painel',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedParceiroRoute = AuthenticatedParceiroRouteImport.update({
@@ -297,6 +323,11 @@ const ApiChatLicenseAiRoute = ApiChatLicenseAiRouteImport.update({
   path: '/api/chat/license-ai',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGpSplatRoute = ApiGpSplatRouteImport.update({
+  id: '/api/gp/$',
+  path: '/api/gp/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicBackendHealthRoute = ApiPublicBackendHealthRouteImport.update({
   id: '/api/public/backend-health',
   path: '/api/public/backend-health',
@@ -345,6 +376,12 @@ const ApiPublicHooksDailyMaintenanceRoute =
   ApiPublicHooksDailyMaintenanceRouteImport.update({
     id: '/api/public/hooks/daily-maintenance',
     path: '/api/public/hooks/daily-maintenance',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksEnforceCreatorCadenceRoute =
+  ApiPublicHooksEnforceCreatorCadenceRouteImport.update({
+    id: '/api/public/hooks/enforce-creator-cadence',
+    path: '/api/public/hooks/enforce-creator-cadence',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicHooksExpireLicensesRoute =
@@ -406,11 +443,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/contato': typeof ContatoRoute
+  '/creators': typeof CreatorsRoute
   '/crypto': typeof CryptoRoute
+  '/entrar-codigo': typeof EntrarCodigoRoute
   '/gangstar-remote': typeof GangstarRemoteRoute
   '/indicacoes': typeof IndicacoesRoute
   '/mercado': typeof MercadoRoute
   '/migracao': typeof MigracaoRoute
+  '/obrigado': typeof ObrigadoRoute
   '/planos': typeof PlanosRoute
   '/presentes': typeof PresentesRoute
   '/primeiros-passos': typeof PrimeirosPassosRoute
@@ -427,6 +467,7 @@ export interface FileRoutesByFullPath {
   '/creator': typeof AuthenticatedCreatorRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/fidelidade': typeof AuthenticatedFidelidadeRoute
+  '/painel': typeof AuthenticatedPainelRoute
   '/parceiro': typeof AuthenticatedParceiroRoute
   '/play-protect': typeof AuthenticatedPlayProtectRoute
   '/shadow-pass': typeof AuthenticatedShadowPassRoute
@@ -445,6 +486,7 @@ export interface FileRoutesByFullPath {
   '/servidor/kraken': typeof AuthenticatedServidorKrakenRoute
   '/servidor/status': typeof AuthenticatedServidorStatusRoute
   '/api/chat/license-ai': typeof ApiChatLicenseAiRoute
+  '/api/gp/$': typeof ApiGpSplatRoute
   '/api/public/backend-health': typeof ApiPublicBackendHealthRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/tutorials': typeof ApiPublicTutorialsRoute
@@ -455,6 +497,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/crypto-poll': typeof ApiPublicHooksCryptoPollRoute
   '/api/public/hooks/daily-license-check': typeof ApiPublicHooksDailyLicenseCheckRoute
   '/api/public/hooks/daily-maintenance': typeof ApiPublicHooksDailyMaintenanceRoute
+  '/api/public/hooks/enforce-creator-cadence': typeof ApiPublicHooksEnforceCreatorCadenceRoute
   '/api/public/hooks/expire-licenses': typeof ApiPublicHooksExpireLicensesRoute
   '/api/public/hooks/migration-wave-enforce': typeof ApiPublicHooksMigrationWaveEnforceRoute
   '/api/public/hooks/reconcile-pending': typeof ApiPublicHooksReconcilePendingRoute
@@ -469,11 +512,14 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/contato': typeof ContatoRoute
+  '/creators': typeof CreatorsRoute
   '/crypto': typeof CryptoRoute
+  '/entrar-codigo': typeof EntrarCodigoRoute
   '/gangstar-remote': typeof GangstarRemoteRoute
   '/indicacoes': typeof IndicacoesRoute
   '/mercado': typeof MercadoRoute
   '/migracao': typeof MigracaoRoute
+  '/obrigado': typeof ObrigadoRoute
   '/planos': typeof PlanosRoute
   '/presentes': typeof PresentesRoute
   '/primeiros-passos': typeof PrimeirosPassosRoute
@@ -490,6 +536,7 @@ export interface FileRoutesByTo {
   '/creator': typeof AuthenticatedCreatorRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/fidelidade': typeof AuthenticatedFidelidadeRoute
+  '/painel': typeof AuthenticatedPainelRoute
   '/parceiro': typeof AuthenticatedParceiroRoute
   '/play-protect': typeof AuthenticatedPlayProtectRoute
   '/shadow-pass': typeof AuthenticatedShadowPassRoute
@@ -508,6 +555,7 @@ export interface FileRoutesByTo {
   '/servidor/kraken': typeof AuthenticatedServidorKrakenRoute
   '/servidor/status': typeof AuthenticatedServidorStatusRoute
   '/api/chat/license-ai': typeof ApiChatLicenseAiRoute
+  '/api/gp/$': typeof ApiGpSplatRoute
   '/api/public/backend-health': typeof ApiPublicBackendHealthRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/tutorials': typeof ApiPublicTutorialsRoute
@@ -518,6 +566,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/crypto-poll': typeof ApiPublicHooksCryptoPollRoute
   '/api/public/hooks/daily-license-check': typeof ApiPublicHooksDailyLicenseCheckRoute
   '/api/public/hooks/daily-maintenance': typeof ApiPublicHooksDailyMaintenanceRoute
+  '/api/public/hooks/enforce-creator-cadence': typeof ApiPublicHooksEnforceCreatorCadenceRoute
   '/api/public/hooks/expire-licenses': typeof ApiPublicHooksExpireLicensesRoute
   '/api/public/hooks/migration-wave-enforce': typeof ApiPublicHooksMigrationWaveEnforceRoute
   '/api/public/hooks/reconcile-pending': typeof ApiPublicHooksReconcilePendingRoute
@@ -534,11 +583,14 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/contato': typeof ContatoRoute
+  '/creators': typeof CreatorsRoute
   '/crypto': typeof CryptoRoute
+  '/entrar-codigo': typeof EntrarCodigoRoute
   '/gangstar-remote': typeof GangstarRemoteRoute
   '/indicacoes': typeof IndicacoesRoute
   '/mercado': typeof MercadoRoute
   '/migracao': typeof MigracaoRoute
+  '/obrigado': typeof ObrigadoRoute
   '/planos': typeof PlanosRoute
   '/presentes': typeof PresentesRoute
   '/primeiros-passos': typeof PrimeirosPassosRoute
@@ -555,6 +607,7 @@ export interface FileRoutesById {
   '/_authenticated/creator': typeof AuthenticatedCreatorRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/fidelidade': typeof AuthenticatedFidelidadeRoute
+  '/_authenticated/painel': typeof AuthenticatedPainelRoute
   '/_authenticated/parceiro': typeof AuthenticatedParceiroRoute
   '/_authenticated/play-protect': typeof AuthenticatedPlayProtectRoute
   '/_authenticated/shadow-pass': typeof AuthenticatedShadowPassRoute
@@ -573,6 +626,7 @@ export interface FileRoutesById {
   '/_authenticated/servidor/kraken': typeof AuthenticatedServidorKrakenRoute
   '/_authenticated/servidor/status': typeof AuthenticatedServidorStatusRoute
   '/api/chat/license-ai': typeof ApiChatLicenseAiRoute
+  '/api/gp/$': typeof ApiGpSplatRoute
   '/api/public/backend-health': typeof ApiPublicBackendHealthRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/tutorials': typeof ApiPublicTutorialsRoute
@@ -583,6 +637,7 @@ export interface FileRoutesById {
   '/api/public/hooks/crypto-poll': typeof ApiPublicHooksCryptoPollRoute
   '/api/public/hooks/daily-license-check': typeof ApiPublicHooksDailyLicenseCheckRoute
   '/api/public/hooks/daily-maintenance': typeof ApiPublicHooksDailyMaintenanceRoute
+  '/api/public/hooks/enforce-creator-cadence': typeof ApiPublicHooksEnforceCreatorCadenceRoute
   '/api/public/hooks/expire-licenses': typeof ApiPublicHooksExpireLicensesRoute
   '/api/public/hooks/migration-wave-enforce': typeof ApiPublicHooksMigrationWaveEnforceRoute
   '/api/public/hooks/reconcile-pending': typeof ApiPublicHooksReconcilePendingRoute
@@ -599,11 +654,14 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/contato'
+    | '/creators'
     | '/crypto'
+    | '/entrar-codigo'
     | '/gangstar-remote'
     | '/indicacoes'
     | '/mercado'
     | '/migracao'
+    | '/obrigado'
     | '/planos'
     | '/presentes'
     | '/primeiros-passos'
@@ -620,6 +678,7 @@ export interface FileRouteTypes {
     | '/creator'
     | '/dashboard'
     | '/fidelidade'
+    | '/painel'
     | '/parceiro'
     | '/play-protect'
     | '/shadow-pass'
@@ -638,6 +697,7 @@ export interface FileRouteTypes {
     | '/servidor/kraken'
     | '/servidor/status'
     | '/api/chat/license-ai'
+    | '/api/gp/$'
     | '/api/public/backend-health'
     | '/api/public/health'
     | '/api/public/tutorials'
@@ -648,6 +708,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/crypto-poll'
     | '/api/public/hooks/daily-license-check'
     | '/api/public/hooks/daily-maintenance'
+    | '/api/public/hooks/enforce-creator-cadence'
     | '/api/public/hooks/expire-licenses'
     | '/api/public/hooks/migration-wave-enforce'
     | '/api/public/hooks/reconcile-pending'
@@ -662,11 +723,14 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/contato'
+    | '/creators'
     | '/crypto'
+    | '/entrar-codigo'
     | '/gangstar-remote'
     | '/indicacoes'
     | '/mercado'
     | '/migracao'
+    | '/obrigado'
     | '/planos'
     | '/presentes'
     | '/primeiros-passos'
@@ -683,6 +747,7 @@ export interface FileRouteTypes {
     | '/creator'
     | '/dashboard'
     | '/fidelidade'
+    | '/painel'
     | '/parceiro'
     | '/play-protect'
     | '/shadow-pass'
@@ -701,6 +766,7 @@ export interface FileRouteTypes {
     | '/servidor/kraken'
     | '/servidor/status'
     | '/api/chat/license-ai'
+    | '/api/gp/$'
     | '/api/public/backend-health'
     | '/api/public/health'
     | '/api/public/tutorials'
@@ -711,6 +777,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/crypto-poll'
     | '/api/public/hooks/daily-license-check'
     | '/api/public/hooks/daily-maintenance'
+    | '/api/public/hooks/enforce-creator-cadence'
     | '/api/public/hooks/expire-licenses'
     | '/api/public/hooks/migration-wave-enforce'
     | '/api/public/hooks/reconcile-pending'
@@ -726,11 +793,14 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/contato'
+    | '/creators'
     | '/crypto'
+    | '/entrar-codigo'
     | '/gangstar-remote'
     | '/indicacoes'
     | '/mercado'
     | '/migracao'
+    | '/obrigado'
     | '/planos'
     | '/presentes'
     | '/primeiros-passos'
@@ -747,6 +817,7 @@ export interface FileRouteTypes {
     | '/_authenticated/creator'
     | '/_authenticated/dashboard'
     | '/_authenticated/fidelidade'
+    | '/_authenticated/painel'
     | '/_authenticated/parceiro'
     | '/_authenticated/play-protect'
     | '/_authenticated/shadow-pass'
@@ -765,6 +836,7 @@ export interface FileRouteTypes {
     | '/_authenticated/servidor/kraken'
     | '/_authenticated/servidor/status'
     | '/api/chat/license-ai'
+    | '/api/gp/$'
     | '/api/public/backend-health'
     | '/api/public/health'
     | '/api/public/tutorials'
@@ -775,6 +847,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/crypto-poll'
     | '/api/public/hooks/daily-license-check'
     | '/api/public/hooks/daily-maintenance'
+    | '/api/public/hooks/enforce-creator-cadence'
     | '/api/public/hooks/expire-licenses'
     | '/api/public/hooks/migration-wave-enforce'
     | '/api/public/hooks/reconcile-pending'
@@ -791,11 +864,14 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ContatoRoute: typeof ContatoRoute
+  CreatorsRoute: typeof CreatorsRoute
   CryptoRoute: typeof CryptoRoute
+  EntrarCodigoRoute: typeof EntrarCodigoRoute
   GangstarRemoteRoute: typeof GangstarRemoteRoute
   IndicacoesRoute: typeof IndicacoesRoute
   MercadoRoute: typeof MercadoRoute
   MigracaoRoute: typeof MigracaoRoute
+  ObrigadoRoute: typeof ObrigadoRoute
   PlanosRoute: typeof PlanosRoute
   PresentesRoute: typeof PresentesRoute
   PrimeirosPassosRoute: typeof PrimeirosPassosRoute
@@ -812,6 +888,7 @@ export interface RootRouteChildren {
   PagamentoPendenteRoute: typeof PagamentoPendenteRoute
   PagamentoSucessoRoute: typeof PagamentoSucessoRoute
   ApiChatLicenseAiRoute: typeof ApiChatLicenseAiRoute
+  ApiGpSplatRoute: typeof ApiGpSplatRoute
   ApiPublicBackendHealthRoute: typeof ApiPublicBackendHealthRoute
   ApiPublicHealthRoute: typeof ApiPublicHealthRoute
   ApiPublicTutorialsRoute: typeof ApiPublicTutorialsRoute
@@ -822,6 +899,7 @@ export interface RootRouteChildren {
   ApiPublicHooksCryptoPollRoute: typeof ApiPublicHooksCryptoPollRoute
   ApiPublicHooksDailyLicenseCheckRoute: typeof ApiPublicHooksDailyLicenseCheckRoute
   ApiPublicHooksDailyMaintenanceRoute: typeof ApiPublicHooksDailyMaintenanceRoute
+  ApiPublicHooksEnforceCreatorCadenceRoute: typeof ApiPublicHooksEnforceCreatorCadenceRoute
   ApiPublicHooksExpireLicensesRoute: typeof ApiPublicHooksExpireLicensesRoute
   ApiPublicHooksMigrationWaveEnforceRoute: typeof ApiPublicHooksMigrationWaveEnforceRoute
   ApiPublicHooksReconcilePendingRoute: typeof ApiPublicHooksReconcilePendingRoute
@@ -863,11 +941,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContatoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/creators': {
+      id: '/creators'
+      path: '/creators'
+      fullPath: '/creators'
+      preLoaderRoute: typeof CreatorsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/crypto': {
       id: '/crypto'
       path: '/crypto'
       fullPath: '/crypto'
       preLoaderRoute: typeof CryptoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/entrar-codigo': {
+      id: '/entrar-codigo'
+      path: '/entrar-codigo'
+      fullPath: '/entrar-codigo'
+      preLoaderRoute: typeof EntrarCodigoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/gangstar-remote': {
@@ -896,6 +988,13 @@ declare module '@tanstack/react-router' {
       path: '/migracao'
       fullPath: '/migracao'
       preLoaderRoute: typeof MigracaoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/obrigado': {
+      id: '/obrigado'
+      path: '/obrigado'
+      fullPath: '/obrigado'
+      preLoaderRoute: typeof ObrigadoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/planos': {
@@ -1008,6 +1107,13 @@ declare module '@tanstack/react-router' {
       path: '/fidelidade'
       fullPath: '/fidelidade'
       preLoaderRoute: typeof AuthenticatedFidelidadeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/painel': {
+      id: '/_authenticated/painel'
+      path: '/painel'
+      fullPath: '/painel'
+      preLoaderRoute: typeof AuthenticatedPainelRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/parceiro': {
@@ -1143,6 +1249,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiChatLicenseAiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/gp/$': {
+      id: '/api/gp/$'
+      path: '/api/gp/$'
+      fullPath: '/api/gp/$'
+      preLoaderRoute: typeof ApiGpSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/backend-health': {
       id: '/api/public/backend-health'
       path: '/api/public/backend-health'
@@ -1204,6 +1317,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/hooks/daily-maintenance'
       fullPath: '/api/public/hooks/daily-maintenance'
       preLoaderRoute: typeof ApiPublicHooksDailyMaintenanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/enforce-creator-cadence': {
+      id: '/api/public/hooks/enforce-creator-cadence'
+      path: '/api/public/hooks/enforce-creator-cadence'
+      fullPath: '/api/public/hooks/enforce-creator-cadence'
+      preLoaderRoute: typeof ApiPublicHooksEnforceCreatorCadenceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/expire-licenses': {
@@ -1289,6 +1409,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCreatorRoute: typeof AuthenticatedCreatorRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedFidelidadeRoute: typeof AuthenticatedFidelidadeRoute
+  AuthenticatedPainelRoute: typeof AuthenticatedPainelRoute
   AuthenticatedParceiroRoute: typeof AuthenticatedParceiroRoute
   AuthenticatedPlayProtectRoute: typeof AuthenticatedPlayProtectRoute
   AuthenticatedShadowPassRoute: typeof AuthenticatedShadowPassRoute
@@ -1308,6 +1429,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCreatorRoute: AuthenticatedCreatorRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedFidelidadeRoute: AuthenticatedFidelidadeRoute,
+  AuthenticatedPainelRoute: AuthenticatedPainelRoute,
   AuthenticatedParceiroRoute: AuthenticatedParceiroRoute,
   AuthenticatedPlayProtectRoute: AuthenticatedPlayProtectRoute,
   AuthenticatedShadowPassRoute: AuthenticatedShadowPassRoute,
@@ -1341,11 +1463,14 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ContatoRoute: ContatoRoute,
+  CreatorsRoute: CreatorsRoute,
   CryptoRoute: CryptoRoute,
+  EntrarCodigoRoute: EntrarCodigoRoute,
   GangstarRemoteRoute: GangstarRemoteRoute,
   IndicacoesRoute: IndicacoesRoute,
   MercadoRoute: MercadoRoute,
   MigracaoRoute: MigracaoRoute,
+  ObrigadoRoute: ObrigadoRoute,
   PlanosRoute: PlanosRoute,
   PresentesRoute: PresentesRoute,
   PrimeirosPassosRoute: PrimeirosPassosRoute,
@@ -1362,6 +1487,7 @@ const rootRouteChildren: RootRouteChildren = {
   PagamentoPendenteRoute: PagamentoPendenteRoute,
   PagamentoSucessoRoute: PagamentoSucessoRoute,
   ApiChatLicenseAiRoute: ApiChatLicenseAiRoute,
+  ApiGpSplatRoute: ApiGpSplatRoute,
   ApiPublicBackendHealthRoute: ApiPublicBackendHealthRoute,
   ApiPublicHealthRoute: ApiPublicHealthRoute,
   ApiPublicTutorialsRoute: ApiPublicTutorialsRoute,
@@ -1372,6 +1498,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksCryptoPollRoute: ApiPublicHooksCryptoPollRoute,
   ApiPublicHooksDailyLicenseCheckRoute: ApiPublicHooksDailyLicenseCheckRoute,
   ApiPublicHooksDailyMaintenanceRoute: ApiPublicHooksDailyMaintenanceRoute,
+  ApiPublicHooksEnforceCreatorCadenceRoute:
+    ApiPublicHooksEnforceCreatorCadenceRoute,
   ApiPublicHooksExpireLicensesRoute: ApiPublicHooksExpireLicensesRoute,
   ApiPublicHooksMigrationWaveEnforceRoute:
     ApiPublicHooksMigrationWaveEnforceRoute,
