@@ -13,13 +13,38 @@
 //    'needs_manual_license', sem revogar nada no escuro.
 //  - Se as colunas da migration ainda não existem, devolve {skipped:'not_configured'}.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+
+// Optional cadence columns are intentionally probed below. Missing columns must
+// keep returning not_configured; this adapter does not apply schema changes.
+type CadenceColumns = {
+  license_id: string | null;
+  cadence_anchor: string | null;
+  warned_at: string | null;
+  lapsed_at: string | null;
+};
+type ClaimTable = Database["public"]["Tables"]["creator_license_claims"];
+type CadenceDatabase = Omit<Database, "public"> & {
+  public: Omit<Database["public"], "Tables"> & {
+    Tables: Omit<Database["public"]["Tables"], "creator_license_claims"> & {
+      creator_license_claims: {
+        Row: ClaimTable["Row"] & CadenceColumns;
+        Insert: ClaimTable["Insert"] & Partial<CadenceColumns>;
+        Update: ClaimTable["Update"] & Partial<CadenceColumns>;
+        Relationships: ClaimTable["Relationships"];
+      };
+    };
+  };
+};
 
 const DAY = 86400000;
 
 export async function enforceCreatorCadence(opts: { dryRun: boolean }) {
   const nowIso = () => new Date().toISOString();
+  const cadenceDb = supabaseAdmin as unknown as SupabaseClient<CadenceDatabase>;
 
-  const { data: claims, error } = await supabaseAdmin
+  const { data: claims, error } = await cadenceDb
     .from("creator_license_claims")
     .select("id, user_id, license_id, cadence_anchor, reviewed_at, status")
     .eq("status", "delivered")
@@ -34,10 +59,7 @@ export async function enforceCreatorCadence(opts: { dryRun: boolean }) {
     throw new Error(error.message);
   }
 
-  const rows = (claims ?? []) as Array<{
-    id: string; user_id: string; license_id: string | null;
-    cadence_anchor: string | null; reviewed_at: string | null; status: string;
-  }>;
+  const rows = claims ?? [];
   if (rows.length === 0) return { checked: 0, warned: 0, lapsed: 0, dryRun: opts.dryRun };
 
   const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
@@ -71,7 +93,7 @@ export async function enforceCreatorCadence(opts: { dryRun: boolean }) {
       if (now >= deadline - 3 * DAY) {
         warned++;
         if (!opts.dryRun) {
-          await supabaseAdmin.from("creator_license_claims")
+          await cadenceDb.from("creator_license_claims")
             .update({ warned_at: nowIso() })
             .eq("id", c.id)
             .or(`warned_at.is.null,warned_at.lt.${new Date(anchor).toISOString()}`);
@@ -90,7 +112,7 @@ export async function enforceCreatorCadence(opts: { dryRun: boolean }) {
     }
 
     // Marca lapsado de forma condicional (evita corrida entre rodadas).
-    const { data: claimed } = await supabaseAdmin.from("creator_license_claims")
+    const { data: claimed } = await cadenceDb.from("creator_license_claims")
       .update({ status: "lapsed", lapsed_at: nowIso() })
       .eq("id", c.id).eq("status", "delivered").is("lapsed_at", null).select("id");
     if (!claimed?.length) continue;

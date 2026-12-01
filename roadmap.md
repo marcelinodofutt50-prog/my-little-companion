@@ -2,7 +2,8 @@
 
 ## Current requests — audio and Cloud environment
 - [x] Environment: existing public .env matches managed Cloud; browser configuration is valid and warning did not reproduce. Removed server FILES_* override and browser/server host assumptions; 4 regression tests passed. Managed client/.env/.gitignore untouched; no secrets added.
-- [ ] Restore live Cloud connectivity: hosted database is paused; managed credential repair also failed. Requires resuming Cloud before connected verification. Existing unrelated generated-schema type errors remain; no full-build success claimed.
+- [ ] Restore live Cloud connectivity: hosted database is paused; managed credential repair also failed. Requires resuming Cloud before connected verification.
+- [x] Preview compilation: supplied the email required by OTP types and added scoped schema compatibility types without editing generated clients. Gangstar access remains unavailable, not repaired. Automatic build reported OK.
 - [ ] Improve chat audio recording/playback after the preview connection is restored; held to honor the latest request for environment-only changes.
 
 ## Pedido 23/11 — banner ainda quebrado

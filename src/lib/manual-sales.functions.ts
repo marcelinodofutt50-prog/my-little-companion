@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertStaff } from "@/lib/admin-helpers.server";
+import { manualSalesClient } from "@/lib/manual-sales-schema";
 
 /**
  * Vendas externas (Cakto/Gangstar/fora do site) registradas manualmente.
@@ -26,7 +27,7 @@ export const adminAddManualSale = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertStaff(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin.from("manual_sales").insert({
+    const { error } = await manualSalesClient(supabaseAdmin).from("manual_sales").insert({
       user_id: data.userId,
       amount: data.amount,
       label: data.label.trim(),
@@ -44,7 +45,7 @@ export const adminListManualSales = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     await assertStaff(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rows, error } = await supabaseAdmin
+    const { data: rows, error } = await manualSalesClient(supabaseAdmin)
       .from("manual_sales")
       .select("id, amount, label, source, note, created_at, created_by")
       .eq("user_id", data.userId)
@@ -60,7 +61,7 @@ export const adminDeleteManualSale = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertStaff(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin.from("manual_sales").delete().eq("id", data.id);
+    const { error } = await manualSalesClient(supabaseAdmin).from("manual_sales").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
   });

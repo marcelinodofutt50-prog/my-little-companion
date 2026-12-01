@@ -1,4 +1,5 @@
 import { safeSearch } from "@/lib/safe-search";
+import { manualSalesClient } from "@/lib/manual-sales-schema";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { generateText } from "ai";
@@ -1772,7 +1773,7 @@ export const adminCustomer360 = createServerFn({ method: "POST" })
     // try/catch: se a tabela ainda não existir no banco, o 360 segue funcionando.
     let manualSales: any[] = [];
     try {
-      const { data: ms } = await supabaseAdmin
+      const { data: ms } = await manualSalesClient(supabaseAdmin)
         .from("manual_sales")
         .select("id, amount, label, source, note, created_at, created_by")
         .eq("user_id", uid)

@@ -78,9 +78,10 @@ export function AccountProtectionDialog({
   const verify = async () => {
     const token = code.replace(/\D/g, "").slice(0, 6);
     if (token.length !== 6) { toast.error("O código tem 6 dígitos."); return; }
+    if (!email) { toast.error("Reabra esta janela para confirmar seu e-mail."); return; }
     setVerifying(true);
     try {
-      const { error } = await supabase.auth.verifyOtp({ type: "reauthentication", token });
+      const { error } = await supabase.auth.verifyOtp({ type: "reauthentication", email, token });
       if (error) {
         toast.error("Código inválido ou expirado. Peça um novo e tente de novo.");
         return;
