@@ -19,6 +19,7 @@ import { useServerFn } from '@tanstack/react-start'
 import { SidebarProvider, SidebarInset, SidebarTrigger } from '@/components/ui/sidebar'
 import { AppSidebar } from '@/components/AppSidebar'
 import { SecurityWelcomeDialog } from '@/components/SecurityWelcomeDialog'
+import { WhatsappGroupDialog } from '@/components/WhatsappGroupDialog'
 import { TutorialHintDialog } from '@/components/TutorialHintDialog'
 import { InAppNotifications } from '@/components/InAppNotifications'
 import { AnnouncementsSection } from '@/components/AnnouncementsSection'
@@ -1144,6 +1145,7 @@ function DashboardPage() {
       </div>
       
       <SecurityWelcomeDialog />
+      <WhatsappGroupDialog />
       <TutorialHintDialog open={tutorialOpen} onClose={() => setTutorialOpen(false)} />
     </SidebarProvider>
   )
