@@ -98,12 +98,14 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
     over: { status?: "all" | "open" | "closed"; days?: number; who?: "all" | "customer" | "staff"; from?: string; to?: string } = {},
   ) => {
     const q = search.trim();
-    if (q.length < 2) {
-      toast.error("Digite pelo menos 2 letras para buscar no histórico.");
-      return;
-    }
     const fromStr = over.from ?? histFrom;
     const toStr = over.to ?? histTo;
+    const hasTerm = q.length >= 2;
+    const hasDates = Boolean(fromStr || toStr);
+    if (!hasTerm && !hasDates) {
+      toast.error("Digite pelo menos 2 letras ou escolha uma data para buscar no histórico.");
+      return;
+    }
     if (fromStr && toStr && fromStr > toStr) {
       toast.error("A data inicial não pode ser depois da data final.");
       return;
@@ -116,10 +118,10 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
     setHistoryLoading(true);
     setHistoryError(false);
     setHistoryResults(null);
-    setHistoryQuery(q);
+    setHistoryQuery(hasTerm ? q : "");
     try {
       const res: any = await searchHistoryFn({ data: {
-        query: q,
+        query: hasTerm ? q : "",
         status: over.status ?? histStatus,
         days: over.days ?? histDays,
         who: over.who ?? histWho,
@@ -135,6 +137,15 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
     } finally {
       if (isCurrent()) setHistoryLoading(false);
     }
+  };
+
+  /** Abre o modo histórico mostrando os filtros (datas inclusas). Se já há
+   *  termo suficiente, busca na hora; senão espera o termo ou a data. */
+  const enterHistoryMode = () => {
+    setHistoryMode(true);
+    setHistoryError(false);
+    setHistoryResults(null);
+    if (search.trim().length >= 2 || histFrom || histTo) void handleHistorySearch();
   };
 
   const exitHistoryMode = () => {
@@ -498,10 +509,10 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
               type="button"
               size="sm"
               variant="outline"
-              onClick={() => handleHistorySearch()}
-              disabled={historyLoading || search.trim().length < 2}
+              onClick={enterHistoryMode}
+              disabled={historyLoading}
               className="w-full h-8 text-[10px] font-mono uppercase"
-              title="Procura o termo no conteúdo de todas as mensagens, inclusive de tickets encerrados"
+              title="Busca por termo e/ou por data em todas as mensagens, inclusive de tickets encerrados"
             >
               {historyLoading ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <History className="h-3 w-3 mr-1" />}
               Buscar no histórico de mensagens
@@ -550,9 +561,13 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
               </div>
             ) : historyError ? (
               <div role="alert" className="space-y-2 p-4 text-xs text-destructive">Não foi possível buscar no histórico.<Button size="sm" variant="outline" onClick={() => void handleHistorySearch()}>Tentar novamente</Button></div>
-            ) : !historyResults || historyResults.length === 0 ? (
+            ) : !historyResults ? (
               <div className="p-8 text-center text-muted-foreground italic text-xs">
-                Nenhuma conversa antiga encontrada com esse termo
+                Digite um termo (2+ letras) e/ou escolha um intervalo de datas para buscar.
+              </div>
+            ) : historyResults.length === 0 ? (
+              <div className="p-8 text-center text-muted-foreground italic text-xs">
+                Nenhuma conversa encontrada com esses filtros.
               </div>
             ) : (
               <div className="divide-y divide-border/20">

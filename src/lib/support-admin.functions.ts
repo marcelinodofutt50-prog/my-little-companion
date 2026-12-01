@@ -100,7 +100,8 @@ export const adminMergeDuplicateThreads = createServerFn({ method: "POST" })
 export const adminSearchSupportHistory = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) => z.object({
-    query: z.string().trim().min(2).max(120),
+    // Termo é opcional: dá pra buscar só por intervalo de datas (ver guard abaixo).
+    query: z.string().trim().max(120).optional().default(""),
     limit: z.number().int().min(1).max(50).default(30),
     status: z.enum(["all", "open", "closed"]).default("all"),
     days: z.number().int().min(0).max(3650).default(0),
@@ -120,14 +121,20 @@ export const adminSearchSupportHistory = createServerFn({ method: "GET" })
     const upper = data.to ?? null;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const q = data.query.replace(/[%_,()"]/g, " ").trim();
+    const hasTerm = q.length >= 2;
+    const hasRange = Boolean(lower || upper);
+    // Precisa de um termo OU de um intervalo de datas; senão a busca varreria tudo.
+    if (!hasTerm && !hasRange) {
+      throw new Error("Digite um termo (2+ letras) ou escolha uma data para buscar no histórico.");
+    }
     const pattern = `%${q}%`;
 
-    // 1) Mensagens que contêm o termo
+    // 1) Mensagens: filtra pelo termo (se houver) e/ou pelo intervalo de datas.
     let mq = supabaseAdmin
       .from("support_messages")
       .select("id, thread_id, body, is_admin, is_system, created_at")
-      .ilike("body", pattern)
       .eq("is_system", false);
+    if (hasTerm) mq = mq.ilike("body", pattern);
     if (lower) mq = mq.gte("created_at", lower);
     if (upper) mq = mq.lte("created_at", upper);
     if (data.who === "staff") mq = mq.eq("is_admin", true);
@@ -137,11 +144,12 @@ export const adminSearchSupportHistory = createServerFn({ method: "GET" })
       .limit(300);
     if (msgErr) throw msgErr;
 
-    // 2) Tickets cujo assunto contém o termo
+    // 2) Tickets cujo assunto contém o termo (só quando há termo; busca por
+    //    data é baseada nas mensagens).
     let sq = supabaseAdmin.from("support_threads").select("id").ilike("subject", pattern);
     if (lower) sq = sq.gte("updated_at", lower);
     if (upper) sq = sq.lte("updated_at", upper);
-    const { data: subjThreads, error: subjErr } = data.who === "all"
+    const { data: subjThreads, error: subjErr } = (hasTerm && data.who === "all")
       ? await sq.limit(50)
       : { data: [], error: null };
     if (subjErr) throw subjErr;
