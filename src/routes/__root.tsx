@@ -11,6 +11,7 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode, Suspense } from "react";
 import { useHydrated } from "@/hooks/use-hydrated";
+import { useRadixPointerEventsGuard } from "@/hooks/use-radix-pointer-guard";
 import { redirectLocalhostAuthToCanonical } from "@/lib/site-url";
 import { Toaster } from "sonner";
 import { MfaGate } from "@/components/MfaGate";
@@ -302,6 +303,9 @@ function RootComponent() {
 function InnerRootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+
+  // Destrava globalmente cliques presos por overlays do Radix (ver hook).
+  useRadixPointerEventsGuard();
 
   // Fallback: se o usuário abriu um link de confirmação de e-mail que ainda
   // aponta para localhost (Supabase Site URL desatualizado), redireciona para
