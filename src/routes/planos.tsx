@@ -1728,9 +1728,11 @@ function LegacyLookup() {
       setResult({ found: r.found, panels: r.panels as ("v457" | "v46")[] });
       if (r.found) {
         if (r.panels.length === 1) setSelectedPanel(r.panels[0] as "v457" | "v46");
-        setNeedsVerification(true);
-        setVerificationLogs([{ status: 'pending', time: new Date().toLocaleTimeString() }]);
-        toast.success("Código de verificação enviado para " + email.trim());
+        // A verificação REAL é a senha do painel (validada no servidor por
+        // claimLegacyLicense -> yaarsaVerifyCredentials). Não exibimos uma etapa
+        // de "código por e-mail" que não enviava nem validava nada (teatro).
+        setNeedsVerification(false);
+        toast.success("Acesso encontrado. Confirme a senha do painel para vincular ao seu dashboard.");
       }
     } catch (e: any) {
       setErr(e?.message || "Falha ao verificar");
