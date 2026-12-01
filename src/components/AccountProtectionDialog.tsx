@@ -4,6 +4,7 @@ import { ShieldCheck, Loader2, Mail, KeyRound, Check } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { markRecoveryVerified } from "@/lib/license.functions";
+import { isEmailRateLimitError } from "@/lib/auth-email-errors";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -65,11 +66,7 @@ export function AccountProtectionDialog({
         // Causa mais comum em produção: limite de envio de e-mail do provedor
         // (429 / over_email_send_rate_limit). Orienta a aguardar em vez de um
         // erro genérico, e segura o botão num cooldown pra não piorar o limite.
-        const rateLimited =
-          (error as any)?.status === 429 ||
-          (error as any)?.code === "over_email_send_rate_limit" ||
-          /rate limit|over_email_send_rate_limit/i.test(error.message ?? "");
-        if (rateLimited) {
+        if (isEmailRateLimitError(error)) {
           startCooldown();
           toast.error("Muitos códigos foram pedidos agora há pouco. Aguarde cerca de 1 minuto e toque em enviar de novo.");
         } else {

@@ -7,6 +7,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
+import { isEmailRateLimitError } from "@/lib/auth-email-errors";
 import { siteUrl } from "@/lib/site-url";
 
 export const Route = createFileRoute("/entrar-codigo")({
@@ -65,11 +66,16 @@ function CodeLoginPage() {
         email: clean,
         options: { shouldCreateUser: false },
       });
-      // Mensagem neutra de propósito: não revela se o e-mail tem conta ou não
-      // (evita enumeração). Se existir, o código chega.
-      if (error && !/rate|limit|seconds|segundos/i.test(error.message)) {
-        // erros de verdade (ex.: e-mail inválido) ainda avisam
+      // Limite de envio de e-mail (429): não adianta avançar pra tela de código
+      // porque nenhum e-mail vai chegar. Orienta a aguardar. (Não é enumeração:
+      // o limite é sobre volume de envio, não sobre a conta existir.)
+      if (isEmailRateLimitError(error)) {
+        startCooldown();
+        toast.error("Muitos códigos foram pedidos agora há pouco. Aguarde cerca de 1 minuto e tente de novo.");
+        return;
       }
+      // Demais casos (inclusive conta inexistente): mensagem neutra de propósito,
+      // não revela se o e-mail tem conta (evita enumeração). Se existir, o código chega.
       setEmail(clean);
       setStep("code");
       startCooldown();
