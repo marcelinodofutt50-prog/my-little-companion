@@ -5,6 +5,26 @@ import { Button } from "@/components/ui/button";
 const RECORDING_LIMIT_MS = 120_000;
 const RECORDING_FORMATS = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"];
 
+/**
+ * Blobs gerados pelo MediaRecorder costumam vir SEM duração (duration =
+ * Infinity) e sem índice de busca. No celular isso faz o player "travar" no
+ * 0:00, não mostrar a barra e às vezes nem tocar até o fim. Forçar um seek pro
+ * fim obriga o navegador a varrer o arquivo e calcular a duração real; depois
+ * voltamos pro início. Idempotente via dataset pra não repetir.
+ */
+function forceFiniteDuration(el: HTMLAudioElement) {
+  if (el.dataset.durationProbed === "1") return;
+  if (el.duration === Infinity || Number.isNaN(el.duration)) {
+    el.dataset.durationProbed = "1";
+    const onSeeked = () => {
+      el.currentTime = 0;
+      el.removeEventListener("seeked", onSeeked);
+    };
+    el.addEventListener("seeked", onSeeked);
+    try { el.currentTime = 1e101; } catch { /* alguns navegadores rejeitam; ignora */ }
+  }
+}
+
 type Capture = { stream: MediaStream; recorder?: MediaRecorder; timeout?: number };
 function releaseCapture(capture: Capture) {
   window.clearTimeout(capture.timeout);
@@ -146,7 +166,8 @@ export function SupportVoiceRecorder({ disabled, onSend }: {
       </div>
       {draft && previewUrl && (
         <div data-sensitive className="absolute bottom-full z-10 mb-2 w-52 max-w-[60vw] space-y-2 rounded-lg border border-border bg-card p-2 shadow-md">
-          <audio controls src={previewUrl} aria-label="Prévia da gravação" className="block h-9 w-full min-w-0" />
+          <audio controls src={previewUrl} aria-label="Prévia da gravação" className="block h-9 w-full min-w-0"
+            onLoadedMetadata={({ currentTarget }) => forceFiniteDuration(currentTarget)} />
           <div className="flex flex-wrap gap-1">
             <Button type="button" size="sm" disabled={disabled} onClick={() => void send()}><Send aria-hidden="true" /> Enviar áudio</Button>
             <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={() => setDraft(null)}><X aria-hidden="true" /> Descartar</Button>
@@ -174,7 +195,7 @@ export function SupportAudioPlayer({ url }: { url: string }) {
     <audio key={url} src={url} controls preload="metadata" aria-label="Reproduzir mensagem de voz"
       className="block h-10 w-full min-w-0"
       onDurationChange={({ currentTarget }) => setUnknownDurationUrl(Number.isFinite(currentTarget.duration) ? null : url)}
-      onLoadedMetadata={({ currentTarget }) => setUnknownDurationUrl(Number.isFinite(currentTarget.duration) ? null : url)}
+      onLoadedMetadata={({ currentTarget }) => { forceFiniteDuration(currentTarget); setUnknownDurationUrl(Number.isFinite(currentTarget.duration) ? null : url); }}
       onError={() => setBrokenUrl(url)} />
     {unknownDurationUrl === url && <p className="text-xs text-muted-foreground">Duração indisponível. Use o botão de reprodução para ouvir.</p>}
   </div>;

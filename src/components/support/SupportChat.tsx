@@ -1156,7 +1156,7 @@ export function SupportChat({
                   return (
                   <div
                     key={m.id}
-                    className={`group/msg relative max-w-[88%] sm:max-w-[78%] rounded-2xl shadow-sm ${tail} ${staffSender ? "pl-4 pr-5 py-3" : "px-4 py-2.5"} ${bubbleClass(g.author)} ${
+                    className={`group/msg relative w-fit max-w-[88%] sm:max-w-[78%] rounded-2xl shadow-sm ${tail} ${staffSender ? "pl-4 pr-5 py-3" : "px-4 py-2.5"} ${bubbleClass(g.author)} ${
                       g.author === "system" ? "text-center" : ""
                     }`}
                   >
@@ -1267,7 +1267,7 @@ export function SupportChat({
         {pending.map((p) => (
           <div key={p.clientId} className="flex flex-col items-end gap-1">
             <div
-              className={`max-w-[88%] sm:max-w-[78%] rounded-2xl px-4 py-2.5 ${
+              className={`w-fit max-w-[88%] sm:max-w-[78%] rounded-2xl px-4 py-2.5 ${
                 p.status === "failed"
                   ? "bg-destructive/10 border border-destructive/50"
                   : "bg-primary/60 text-primary-foreground"
