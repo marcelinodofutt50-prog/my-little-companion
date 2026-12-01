@@ -182,7 +182,7 @@ export function AccountProtectionDialog({
         ) : (
           <div className="space-y-4">
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Digite o código de 6 dígitos que enviamos para <strong className="text-foreground">{email}</strong>.
+              Digite o código que enviamos para <strong className="text-foreground">{email}</strong>.
               Isso confirma que você recebe nossos e-mails — sua recuperação está garantida.
             </p>
             <Input
@@ -190,17 +190,22 @@ export function AccountProtectionDialog({
               type="text"
               inputMode="numeric"
               autoComplete="one-time-code"
-              maxLength={6}
+              maxLength={8}
               placeholder="000000"
               value={code}
+              onPaste={(e) => {
+                const t = (e.clipboardData.getData("text") || "").replace(/\D/g, "").slice(0, 8);
+                if (t.length >= 6) { e.preventDefault(); setCode(t); void verify(t); }
+              }}
               onChange={(e) => {
-                const next = e.target.value.replace(/\D/g, "").slice(0, 6);
+                // Aceita 6 a 8 dígitos (o tamanho do OTP é configurável no Supabase).
+                const next = e.target.value.replace(/\D/g, "").slice(0, 8);
                 setCode(next);
-                // Envia sozinho ao completar os 6 dígitos (digitou ou colou).
-                if (next.length === 6) void verify(next);
+                // Envia sozinho ao encher (8 dígitos). Para 6, use o botão.
+                if (next.length === 8) void verify(next);
               }}
               onKeyDown={(e) => e.key === "Enter" && verify()}
-              className="text-center font-mono text-xl tracking-[0.4em]"
+              className="text-center font-mono text-xl tracking-[0.35em]"
             />
             {webmailUrl(email) && (
               <a
@@ -212,7 +217,7 @@ export function AccountProtectionDialog({
                 <Mail className="h-3.5 w-3.5" /> Abrir meu e-mail para pegar o código
               </a>
             )}
-            <Button onClick={verify} disabled={verifying || code.length !== 6} className="w-full">
+            <Button onClick={() => verify()} disabled={verifying || code.length < 6} className="w-full">
               {verifying ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Check className="mr-1.5 h-4 w-4" />}
               Confirmar e proteger minha conta
             </Button>
