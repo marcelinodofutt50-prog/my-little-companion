@@ -38,6 +38,8 @@ export async function createAccountFallback(
   const email = rawEmail.trim().toLowerCase();
   if (!email.includes("@") || email.length < 5) return { ok: false, reason: "invalid_email" };
   if (typeof password !== "string" || password.length < 6) return { ok: false, reason: "weak_password" };
+  const { isDisposableEmailDomain } = await import("@/lib/disposable-email");
+  if (isDisposableEmailDomain(email)) return { ok: false, reason: "disposable" };
 
   try {
     // Antifraude/rate limit no servidor: este endpoint cria contas confirmadas,

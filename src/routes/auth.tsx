@@ -14,6 +14,7 @@ import { Lost2faHelp } from "@/components/Lost2faHelp";
 import { logEmailEvent } from "@/lib/email-metrics.functions";
 import { checkSignupAllowed, recordSignupIp } from "@/lib/antifraud.functions";
 import { checkEmailAvailability, confirmFreshSignupEmail, createAccountWhenEmailBlocked } from "@/lib/signup.functions";
+import { isDisposableEmailDomain } from "@/lib/disposable-email";
 import { checkAuthSecurity, reportAuthOutcome } from "@/lib/security.functions";
 import { attemptsInfo, bumpAttempts, clearStoredLimits, readCooldown, writeCooldown } from "@/lib/auth-local-limits";
 import { createLatestRequest } from "@/lib/latest-request";
@@ -88,6 +89,7 @@ function AuthPage() {
   const [sendInfo, setSendInfo] = useState<{ count: number; last: number | null }>({ count: 0, last: null });
   /** true quando o e-mail digitado já pertence a uma conta (inclui alias do Gmail). */
   const [emailTaken, setEmailTaken] = useState(false);
+  const [emailDisposable, setEmailDisposable] = useState(false);
   const [checkingEmail, setCheckingEmail] = useState(false);
   /** bloqueio temporário por excesso de tentativas de cadastro (rate limit do servidor). */
   const [signupBlockUntil, setSignupBlockUntil] = useState<number | null>(null);
@@ -111,6 +113,7 @@ function AuthPage() {
   useEffect(() => {
     emailCheck.current.cancel();
     setEmailTaken(false);
+    setEmailDisposable(false);
     setCheckingEmail(false);
     return () => emailCheck.current.cancel();
   }, [email, mode]);
@@ -120,11 +123,17 @@ function AuthPage() {
     if (mode !== "up") return;
     const clean = normalizeEmail(email);
     if (!z.string().email().safeParse(clean).success) return;
+    // Descartável: barra na hora, sem ida ao servidor.
+    if (isDisposableEmailDomain(clean)) { setEmailDisposable(true); setEmailTaken(false); return; }
+    setEmailDisposable(false);
     const isCurrent = emailCheck.current.begin();
     setCheckingEmail(true);
     try {
       const r = await checkEmailAvailability({ data: { email: clean } });
-      if (isCurrent()) setEmailTaken(!r.available);
+      if (isCurrent()) {
+        setEmailDisposable(r.reason === "disposable");
+        setEmailTaken(!r.available && r.reason !== "disposable");
+      }
     } catch { /* checagem é só conveniência */ }
     finally { if (isCurrent()) setCheckingEmail(false); }
   }
@@ -301,9 +310,20 @@ function AuthPage() {
       }
 
       if (mode === "up") {
+        // 0) E-mail descartável/temporário: bloqueia na origem.
+        if (isDisposableEmailDomain(cleanEmail)) {
+          setEmailDisposable(true);
+          toast.error("Use um e-mail permanente (Gmail, Outlook, etc.). E-mails temporários/descartáveis não são aceitos.");
+          return;
+        }
         // 1) Mesma caixa de entrada já cadastrada? (cobre alias do Gmail: pontos e +tag)
         const avail = await checkEmailAvailability({ data: { email: cleanEmail } })
           .catch(() => ({ available: true }) as any);
+        if (avail.reason === "disposable") {
+          setEmailDisposable(true);
+          toast.error("Use um e-mail permanente (Gmail, Outlook, etc.). E-mails temporários/descartáveis não são aceitos.");
+          return;
+        }
         if (!avail.available) {
           setMode("in");
           setEmailTaken(true);
@@ -505,7 +525,13 @@ function AuthPage() {
               {mode === "up" && checkingEmail && (
                 <p className="mt-1.5 font-mono text-[10px] text-muted-foreground">verificando e-mail…</p>
               )}
-              {mode === "up" && emailTaken && !checkingEmail && (
+              {mode === "up" && emailDisposable && !checkingEmail && (
+                <p className="mt-1.5 font-mono text-[10px] leading-relaxed text-amber-400">
+                  E-mail temporário/descartável não é aceito. Use um e-mail permanente
+                  (Gmail, Outlook, etc.) para garantir seu acesso e a recuperação da conta.
+                </p>
+              )}
+              {mode === "up" && emailTaken && !emailDisposable && !checkingEmail && (
                 <p className="mt-1.5 font-mono text-[10px] leading-relaxed text-amber-400">
                   Já existe conta com esse e-mail. O Gmail ignora pontos e “+tag”, então
                   variações contam como a mesma caixa.{" "}

@@ -30,6 +30,12 @@ export async function checkEmailAvailability(rawEmail: string): Promise<EmailAva
   const parts = splitEmail(rawEmail);
   if (!canonical || !parts) return { available: false, reason: "E-mail inválido." };
 
+  // Barra e-mails descartáveis/temporários (abuso de cadastro e de trial).
+  const { isDisposableEmailDomain } = await import("@/lib/disposable-email");
+  if (isDisposableEmailDomain(`${parts.local}@${parts.domain}`)) {
+    return { available: false, reason: "disposable" };
+  }
+
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
