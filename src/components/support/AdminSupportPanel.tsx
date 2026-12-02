@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo, useRef } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
-import { adminListThreads, adminAssumeThread, adminCloseThread, adminHealUserLogins } from "@/lib/admin.functions";
+import { adminListThreads, adminAssumeThread, adminCloseThread } from "@/lib/admin.functions";
 import { Loader2, History } from "lucide-react";
 import { adminSetThreadPriority, adminUpdateThreadCategory, adminMergeDuplicateThreads, adminSearchSupportHistory } from "@/lib/support-admin.functions";
 import { SupportChat } from "./SupportChat";
@@ -58,7 +58,6 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
   const openHistoryRequest = useRef(createLatestRequest());
   const [myId, setMyId] = useState<string | null>(null);
   const [fichaUserId, setFichaUserId] = useState<string | null>(null);
-  const [healing, setHealing] = useState(false);
   const [draft, setDraft] = useState<{ text: string; nonce: number } | null>(null);
   const [historyMode, setHistoryMode] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -185,29 +184,6 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
   const setPriorityFn = useServerFn(adminSetThreadPriority);
   const setCategoryFn = useServerFn(adminUpdateThreadCategory);
   const mergeFn = useServerFn(adminMergeDuplicateThreads);
-  const healUserFn = useServerFn(adminHealUserLogins);
-
-  /** Corrige os logins (BTmob/Yaarsa) do cliente dono deste ticket. */
-  const handleHealBugs = async (userId: string) => {
-    if (!userId) return;
-    setHealing(true);
-    try {
-      const res: any = await healUserFn({ data: { userId } });
-      const failed = (res?.healed ?? []).filter((h: any) => h.action === "failed");
-      const desc = (res?.healed ?? [])
-        .map((h: any) => `${h.panel}: ${h.action === "recreated" ? `novo login ${h.credentials?.email}` : h.action === "created" ? "conta criada no painel" : h.action === "failed" ? h.error ?? "falhou" : "já estava OK"}`)
-        .join(" • ");
-      if (failed.length > 0 && failed.length === (res?.healed ?? []).length) {
-        toast.error(res?.message ?? "Não foi possível corrigir.", { description: desc });
-      } else {
-        toast.success(res?.message ?? "Correção concluída.", { description: desc || undefined });
-      }
-    } catch (e: any) {
-      toast.error(e?.message ?? "Falha ao corrigir os bugs deste cliente.");
-    } finally {
-      setHealing(false);
-    }
-  };
   const [merging, setMerging] = useState(false);
 
   const handleMergeDuplicates = async () => {
@@ -468,39 +444,40 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
                 </SelectContent>
               </Select>
             </div>
-            <div className="grid grid-cols-[1fr_1fr_auto] gap-2 items-end">
-              <label className="flex flex-col gap-1">
-                <span className="text-[9px] font-mono uppercase text-muted-foreground">De</span>
+            <div className="space-y-1.5 rounded-md border border-border/40 bg-background/30 p-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[9px] font-mono uppercase tracking-wider text-muted-foreground">Intervalo de datas</span>
+                {(histFrom || histTo) && (
+                  <button
+                    type="button"
+                    onClick={() => { setHistFrom(""); setHistTo(""); handleHistorySearch({ from: "", to: "" }); }}
+                    className="text-[9px] font-mono uppercase text-muted-foreground hover:text-foreground"
+                    title="Limpar o intervalo de datas"
+                  >
+                    Limpar
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="w-7 shrink-0 text-[9px] font-mono uppercase text-muted-foreground">De</span>
                 <Input
                   type="date"
                   value={histFrom}
                   max={histTo || undefined}
                   onChange={(e) => { setHistFrom(e.target.value); handleHistorySearch({ from: e.target.value }); }}
-                  className="h-8 text-[10px] font-mono bg-background/40"
+                  className="h-8 flex-1 min-w-0 text-[11px] font-mono bg-background/40"
                 />
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="text-[9px] font-mono uppercase text-muted-foreground">Até</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="w-7 shrink-0 text-[9px] font-mono uppercase text-muted-foreground">Até</span>
                 <Input
                   type="date"
                   value={histTo}
                   min={histFrom || undefined}
                   onChange={(e) => { setHistTo(e.target.value); handleHistorySearch({ to: e.target.value }); }}
-                  className="h-8 text-[10px] font-mono bg-background/40"
+                  className="h-8 flex-1 min-w-0 text-[11px] font-mono bg-background/40"
                 />
-              </label>
-              {(histFrom || histTo) && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => { setHistFrom(""); setHistTo(""); handleHistorySearch({ from: "", to: "" }); }}
-                  className="h-8 text-[10px] font-mono uppercase text-muted-foreground"
-                  title="Limpar o intervalo de datas"
-                >
-                  Limpar
-                </Button>
-              )}
+              </div>
             </div>
             {!historyLoading && historyResults && (
               <div className="text-[10px] font-mono text-muted-foreground uppercase">
@@ -720,16 +697,6 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
                 <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-2 @3xl:col-span-1 @3xl:flex-nowrap">
                   <ToolbarGroup label="Ações do atendimento">
                     {selectedThread.status !== "closed" && <Button size="sm" variant="outline" className={toolbarItem} title="Preparar pergunta de confirmação para o cliente" onClick={() => setDraft({ text: "Seu problema foi resolvido? Se estiver tudo certo, confirme aqui com ‘Resolvido’. Se ainda houver alguma pendência, me conte para continuarmos o atendimento.", nonce: Date.now() })}><CheckCircle2 className="h-3 w-3" />Confirmar resolução</Button>}
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={healing}
-                      className={cn(toolbarItem, "text-cyan-400 hover:text-cyan-300")}
-                      onClick={() => handleHealBugs(selectedThread.user_id)}
-                    >
-                      {healing ? <Loader2 className="h-3 w-3 animate-spin" /> : <Wrench className="h-3 w-3" />}
-                      Corrigir bugs
-                    </Button>
 
                     {!selectedThread.assigned_to && (
                       <Button
