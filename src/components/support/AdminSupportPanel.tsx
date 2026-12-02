@@ -678,6 +678,23 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
                   >
                     <ChevronRight className="h-4 w-4 rotate-180" />
                   </Button>
+                  <div
+                    className={cn(
+                      "relative hidden h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold uppercase ring-1 sm:flex",
+                      selectedThread.status === "closed"
+                        ? "bg-muted/40 text-muted-foreground ring-border/50"
+                        : "bg-primary/15 text-primary ring-primary/25",
+                    )}
+                    title={selectedThread.status === "closed" ? "Ticket encerrado" : "Ticket aberto"}
+                  >
+                    {(selectedThread.profile?.display_name || selectedThread.profile?.email || "?").charAt(0)}
+                    <span
+                      className={cn(
+                        "absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-background",
+                        selectedThread.status === "closed" ? "bg-muted-foreground" : "bg-primary",
+                      )}
+                    />
+                  </div>
                   <div className="min-w-0">
                   <h3 className="font-bold text-base sm:text-lg flex items-center gap-2 min-w-0">
                     <span className="truncate">{selectedThread.subject}</span>
@@ -783,10 +800,15 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
 
           </>
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center p-12 text-center text-muted-foreground bg-[radial-gradient(circle_at_center,_var(--neon)_0%,_transparent_50%)] opacity-20">
-            <MessageSquare className="h-16 w-16 mb-4 opacity-20" />
-            <h3 className="text-xl font-mono uppercase tracking-[0.2em] mb-2 text-foreground">Central de Atendimento</h3>
-            <p className="max-w-xs text-sm">Selecione um ticket na barra lateral para iniciar o atendimento tático.</p>
+          <div className="relative flex-1 flex flex-col items-center justify-center p-12 text-center">
+            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--neon)_0%,_transparent_55%)] opacity-[0.06]" />
+            <div className="relative flex flex-col items-center">
+              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-border/50 bg-background/60 shadow-sm">
+                <MessageSquare className="h-8 w-8 text-primary/60" />
+              </div>
+              <h3 className="text-xl font-mono uppercase tracking-[0.2em] mb-2 text-foreground">Central de Atendimento</h3>
+              <p className="max-w-xs text-sm text-muted-foreground">Selecione um ticket na barra lateral para iniciar o atendimento.</p>
+            </div>
           </div>
         )}
       </div>
