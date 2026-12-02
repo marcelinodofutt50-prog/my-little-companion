@@ -12,7 +12,7 @@ import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 import { getTutorials } from "@/lib/tutorial-loader.functions";
 import { getTutorialProgress, toggleTutorialStatus } from "@/lib/tutorial-progress.functions";
-import { useTutorialMedia } from "@/lib/tutorial-media";
+import { useTutorialMedia, getYoutubeEmbedUrl } from "@/lib/tutorial-media";
 
 import { toast } from "sonner";
 // Asset externalizado (/__l5e/) não existe na Vercel — usa o arquivo público local.
@@ -666,15 +666,29 @@ function TutorialsPage() {
                           </div>
                         )
                       ) : selected.youtube_url ? (
-
-                        <iframe
-                          key={selected.youtube_url}
-                          className="h-full w-full"
-                          src={selected.youtube_url.includes("embed") ? selected.youtube_url : selected.youtube_url.replace("watch?v=", "embed/") + "?autoplay=1&rel=0"}
-                          title={selected.title}
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                          allowFullScreen
-                        />
+                        getYoutubeEmbedUrl(selected.youtube_url, { autoplay: true }) ? (
+                          <iframe
+                            key={selected.youtube_url}
+                            className="h-full w-full"
+                            src={getYoutubeEmbedUrl(selected.youtube_url, { autoplay: true })!}
+                            title={selected.title}
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                            allowFullScreen
+                          />
+                        ) : (
+                          <div className="flex h-full w-full flex-col items-center justify-center gap-3 text-muted-foreground bg-primary/5 px-6 text-center">
+                            <Youtube className="h-12 w-12 text-red-500/40" />
+                            <p className="font-mono text-[10px] uppercase tracking-[0.25em]">Link de vídeo inválido</p>
+                            <a
+                              href={selected.youtube_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs text-primary underline underline-offset-4 break-all"
+                            >
+                              Abrir no YouTube
+                            </a>
+                          </div>
+                        )
                       ) : (
                         <div className="flex h-full w-full flex-col items-center justify-center gap-4 text-muted-foreground bg-primary/5">
                           <Video className="h-16 w-16 opacity-10 animate-pulse" />

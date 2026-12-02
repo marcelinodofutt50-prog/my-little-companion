@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { Plus, Trash2, Video, Image as ImageIcon, Link as LinkIcon, Save, X, Eye, EyeOff, Edit, GripVertical, Loader2 } from "lucide-react";
+import { getYoutubeEmbedUrl } from "@/lib/tutorial-media";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -581,11 +582,18 @@ export function AdminTutorialsPanel() {
                   <label className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">Preview da Mídia</label>
                   <div className="aspect-video relative rounded-md overflow-hidden bg-black/40 border border-border/50 flex items-center justify-center group">
                     {current.youtube_url ? (
-                      <iframe 
-                        src={`https://www.youtube.com/embed/${current.youtube_url.includes('v=') ? current.youtube_url.split('v=')[1].split('&')[0] : current.youtube_url.split('/').pop()}`}
-                        className="w-full h-full"
-                        allowFullScreen
-                      />
+                      getYoutubeEmbedUrl(current.youtube_url) ? (
+                        <iframe
+                          src={getYoutubeEmbedUrl(current.youtube_url)!}
+                          className="w-full h-full"
+                          allowFullScreen
+                        />
+                      ) : (
+                        <div className="text-red-400/70 flex flex-col items-center gap-1 px-3 text-center">
+                          <LinkIcon className="h-6 w-6" />
+                          <span className="text-[10px]">Link do YouTube inválido</span>
+                        </div>
+                      )
                     ) : current.video_url ? (
                       <video 
                         src={current.video_preview_url || current.video_url} 
