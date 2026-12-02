@@ -517,6 +517,9 @@ export function SupportChat({
   const pendingRef = useRef<PendingMsg[]>([]);
   const msgIdsRef = useRef<Set<string>>(new Set());
   const [dragActive, setDragActive] = useState(false);
+  // Contador de entrar/sair: o drag passa por vários elementos filhos (lista de
+  // mensagens, bolhas, compositor) e sem isso o overlay piscava e o drop falhava.
+  const dragDepth = useRef(0);
   // No celular as ferramentas do compositor (respostas rápidas + reformular IA)
   // começam recolhidas pra sobrar altura pras mensagens.
   const isMobile = useIsMobile();
@@ -1023,22 +1026,35 @@ export function SupportChat({
   return (
     <div
       className="relative flex flex-col h-full bg-background/40 backdrop-blur-sm border border-border/40 rounded-lg overflow-hidden"
+      onDragEnter={(e) => {
+        if (!Array.from(e.dataTransfer.types).includes("Files")) return;
+        e.preventDefault();
+        dragDepth.current += 1;
+        setDragActive(true);
+      }}
       onDragOver={(e) => {
-        if (e.dataTransfer.types.includes("Files")) {
-          e.preventDefault();
-          setDragActive(true);
-        }
+        if (!Array.from(e.dataTransfer.types).includes("Files")) return;
+        // preventDefault + dropEffect são obrigatórios: sem eles o navegador
+        // rejeita o drop (ou abre o arquivo numa nova aba).
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
+        if (!dragActive) setDragActive(true);
       }}
       onDragLeave={(e) => {
-        if (e.currentTarget === e.target) setDragActive(false);
+        if (!Array.from(e.dataTransfer.types).includes("Files")) return;
+        dragDepth.current -= 1;
+        if (dragDepth.current <= 0) {
+          dragDepth.current = 0;
+          setDragActive(false);
+        }
       }}
       onDrop={(e) => {
+        if (!Array.from(e.dataTransfer.types).includes("Files")) return;
+        e.preventDefault();
+        dragDepth.current = 0;
+        setDragActive(false);
         const file = Array.from(e.dataTransfer.files ?? [])[0];
-        if (file) {
-          e.preventDefault();
-          setDragActive(false);
-          void uploadAndSend(file);
-        }
+        if (file) void uploadAndSend(file);
       }}
     >
       {dragActive && (
