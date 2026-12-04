@@ -7,6 +7,7 @@ import { AdminSupportersPanel } from "@/components/admin/AdminSupportersPanel";
 import { AdminCreatorContentPanel } from "@/components/admin/AdminCreatorContentPanel";
 import { AdminGiveawaysPanel } from "@/components/admin/AdminGiveawaysPanel";
 import { AdminWinnerBoardPanel } from "@/components/admin/AdminWinnerBoardPanel";
+import { ModeratorOverview } from "@/components/admin/ModeratorOverview";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -218,6 +219,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
 });
 
 type Tab =
+  | "mod_home"
   | "overview"
   | "ia"
   | "chat"
@@ -264,6 +266,7 @@ type Tab =
 
 // Explicação em linguagem simples de cada seção do painel.
 const TAB_DESC: Record<Tab, string> = {
+  mod_home: "Seu resumo de atendimento e operação em tempo real.",
   giveaways: "Sorteios: anunciar, conferir quem participa e sortear ao vivo com confete.",
   partners: "Parceiros: dados da VPS enviados pelo cliente para a equipe instalar e cuidar.",
   overview: "Resumo do dia: quanto entrou, o que está pendente e atalhos rápidos.",
@@ -318,8 +321,9 @@ function AdminPage() {
     fetchMyRole()
       .then((r) => {
         setRoleState(r);
-        // Quem não é admin não tem a "Visão Geral" (receita): abre direto no chat.
-        if (r !== "admin") setTab("chat");
+        // Moderador abre no próprio painel de estatísticas; demais não-admin, no chat.
+        if (r === "support") setTab("mod_home");
+        else if (r !== "admin") setTab("chat");
       })
       .catch(() => {});
   }, []);
@@ -827,6 +831,7 @@ function AdminPage() {
       title: "Atendimento",
       accent: "neon",
       items: [
+        { id: "mod_home", label: "Painel do Mod", icon: Activity, hint: "suas estatísticas" },
         { id: "overview", label: "Visão Geral", icon: BarChart3, hint: "resumo executivo" },
         { id: "chat", label: "Chat ao Vivo", icon: MessageSquare, hint: "responder clientes" },
         { id: "apk", label: "Fila Play Protect", icon: Download, hint: "APKs pendentes" },
@@ -1258,6 +1263,8 @@ function AdminPage() {
                 )}
               </div>
             )}
+
+            {tab === "mod_home" && can(role, "view.mod_home") && <ModeratorOverview />}
 
             {tab === "overview" && can(role, "view.overview") &&
               (() => {

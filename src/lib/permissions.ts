@@ -31,6 +31,7 @@ export const ROLE_DESC: Record<Role, string> = {
 /** Tudo que pode ser feito no painel. */
 export type Capability =
   // visualização
+  | "view.mod_home"
   | "view.overview" | "view.chat" | "view.apk" | "view.users" | "view.orders"
   | "view.licenses" | "view.referrals" | "view.refunds" | "view.market"
   | "view.updates" | "view.staff" | "view.system" | "view.audit"
@@ -58,6 +59,7 @@ const SUPORTE_CAPS: Capability[] = [
  */
 const MODERADOR_CAPS: Capability[] = [
   ...SUPORTE_CAPS,
+  "view.mod_home",
   "view.users", "view.licenses", "license.issue", "redeem.manage",
   "announcements.create", "tutorials.manage",
 ];
@@ -97,6 +99,7 @@ export function canOpenAdminPanel(role: Role | null | undefined): boolean {
 
 /** Seção do painel -> capacidade mínima para enxergar. */
 export const SECTION_CAP: Record<string, Capability> = {
+  mod_home: "view.mod_home",
   overview: "view.overview",
   ia: "view.system",
   chat: "view.chat",
