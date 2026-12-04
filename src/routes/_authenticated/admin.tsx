@@ -190,8 +190,8 @@ import {
 } from "@/lib/notify-sound";
 import { LicensePasswordSyncDialog } from "@/components/admin/LicensePasswordSyncDialog";
 import { secureSignOut } from "@/lib/session";
-import { fetchMyRole, isStaffRole } from "@/lib/roles";
-import { SECTION_CAP, can, ROLE_LABEL, type Role } from "@/lib/permissions";
+import { fetchMyRole } from "@/lib/roles";
+import { SECTION_CAP, can, ROLE_LABEL, canOpenAdminPanel, type Role } from "@/lib/permissions";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({ meta: [
@@ -206,7 +206,9 @@ export const Route = createFileRoute("/_authenticated/admin")({
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) throw redirect({ to: "/auth" });
     const role = await fetchMyRole(u.user.id);
-    if (!isStaffRole(role)) throw redirect({ to: "/dashboard" });
+    // Só Admin e Moderador (DB "support") abrem o painel. Suporte (DB "moderator")
+    // fica só com a Central da Equipe no dashboard.
+    if (!canOpenAdminPanel(role)) throw redirect({ to: "/dashboard" });
   },
   component: () => (
     <ErrorBoundary name="AdminPage">
@@ -308,14 +310,19 @@ const TAB_DESC: Record<Tab, string> = {
 
 
 function AdminPage() {
-  const [role, setRoleState] = useState<Role>("moderator");
-  useEffect(() => {
-    fetchMyRole()
-      .then(setRoleState)
-      .catch(() => {});
-  }, []);
+  // Começa como "support" (Moderador): nunca mostra financeiro antes do cargo resolver.
+  const [role, setRoleState] = useState<Role>("support");
   const isAdminUser = role === "admin";
   const [tab, setTab] = useState<Tab>("overview");
+  useEffect(() => {
+    fetchMyRole()
+      .then((r) => {
+        setRoleState(r);
+        // Quem não é admin não tem a "Visão Geral" (receita): abre direto no chat.
+        if (r !== "admin") setTab("chat");
+      })
+      .catch(() => {});
+  }, []);
   // Ficha 360º do cliente (aberta pela busca global Ctrl+K)
   const [customer360, setCustomer360] = useState<string | null>(null);
   // Ticket pedido pela busca global/ficha: a aba de chat abre direto nele.
@@ -773,7 +780,7 @@ function AdminPage() {
   }
 
   async function setRole(userId: string, role: "admin" | "moderator" | "support" | "user") {
-    const label = role === "admin" ? "Admin" : role === "moderator" ? "Suporte" : "Cliente";
+    const label = role === "admin" ? "Admin" : role === "moderator" ? "Suporte" : role === "support" ? "Moderador" : "Cliente";
     try {
       await runWithStepUp(() => setRoleFn({ data: { userId, role } }));
       setRoles((await rolesFn()) as any);
@@ -798,7 +805,7 @@ function AdminPage() {
       setRoles((await rolesFn()) as any);
       setStaffEmail("");
       toast.success(
-        `${r.email} agora é ${role === "admin" ? "Admin" : role === "moderator" ? "Suporte" : "Cliente"}`,
+        `${r.email} agora é ${role === "admin" ? "Admin" : role === "moderator" ? "Suporte" : role === "support" ? "Moderador" : "Cliente"}`,
         {
           description: "Peça para a pessoa sair e entrar de novo (F5) para liberar as abas.",
           duration: 9000,
@@ -1029,15 +1036,27 @@ function AdminPage() {
             code="LIC-002"
             delay={0.2}
           />
-          <ExecStat
-            icon={DollarSign}
-            label="Receita bruta"
-            value={stats ? formatBrl(stats.revenue) : "—"}
-            sub="pedidos pagos"
-            accent="violet"
-            code="FIN-003"
-            delay={0.3}
-          />
+          {can(role, "view.orders") ? (
+            <ExecStat
+              icon={DollarSign}
+              label="Receita bruta"
+              value={stats ? formatBrl(stats.revenue) : "—"}
+              sub="pedidos pagos"
+              accent="violet"
+              code="FIN-003"
+              delay={0.3}
+            />
+          ) : (
+            <ExecStat
+              icon={LifeBuoy}
+              label="Tickets abertos"
+              value={String(threadsOpenCount)}
+              sub="suporte ao vivo"
+              accent="violet"
+              code="SUP-003"
+              delay={0.3}
+            />
+          )}
           <ExecStat
             icon={Activity}
             label="Pendências"
@@ -1240,7 +1259,7 @@ function AdminPage() {
               </div>
             )}
 
-            {tab === "overview" &&
+            {tab === "overview" && can(role, "view.overview") &&
               (() => {
                 const today = new Date();
                 today.setHours(0, 0, 0, 0);

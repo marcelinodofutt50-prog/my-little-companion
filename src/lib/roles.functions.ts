@@ -10,6 +10,9 @@ export const getMyRole = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { resolveRoles } = await import("@/lib/roles.server");
     const { isAdmin, isModerator, isSupport } = await resolveRoles(context);
-    // "support" tem as mesmas telas de atendimento que "moderator".
-    return { role: isAdmin ? "admin" : isModerator || isSupport ? "moderator" : "user" };
+    // Precedência por nível: admin > support(Moderador) > moderator(Suporte).
+    // DB "support" = Moderador (painel sem financeiro); DB "moderator" = Suporte (só Central da Equipe).
+    return {
+      role: isAdmin ? "admin" : isSupport ? "support" : isModerator ? "moderator" : "user",
+    };
   });

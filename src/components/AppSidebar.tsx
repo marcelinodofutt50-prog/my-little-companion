@@ -23,7 +23,8 @@ const shadowMark = "/assets/shadow-logo-compact.png";
 import { secureSignOut } from "@/lib/session";
 import { useI18n } from "@/lib/i18n";
 import { useEffect, useState } from "react";
-import { fetchMyRole, isStaffRole } from "@/lib/roles";
+import { fetchMyRole } from "@/lib/roles";
+import { canOpenAdminPanel } from "@/lib/permissions";
 
 type Item = {
   title: string;
@@ -88,16 +89,18 @@ export function AppSidebar({ isAdmin }: { isAdmin?: boolean }) {
       setOpenMobile(false);
     }
   };
-  const [resolvedStaff, setResolvedStaff] = useState(isAdmin ?? false);
+  // Só mostra o link do painel /admin para quem pode abri-lo: Admin e Moderador
+  // (DB "support"). Suporte (DB "moderator") usa só a Central da Equipe.
+  const [resolvedStaff, setResolvedStaff] = useState(isAdmin === true);
 
   useEffect(() => {
-    if (typeof isAdmin === "boolean") {
-      setResolvedStaff(isAdmin);
+    if (isAdmin === true) {
+      setResolvedStaff(true);
       return;
     }
     let active = true;
     fetchMyRole().then((role) => {
-      if (active) setResolvedStaff(isStaffRole(role));
+      if (active) setResolvedStaff(canOpenAdminPanel(role));
     }).catch(() => {});
     return () => { active = false; };
   }, [isAdmin]);

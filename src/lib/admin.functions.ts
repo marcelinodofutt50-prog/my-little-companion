@@ -43,6 +43,10 @@ export const adminListOrders = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     try {
       await assertStaff(context);
+      // Pedidos expõem valores (saldo): só Admin. Moderador/Suporte recebem lista vazia.
+      const { resolveRoles } = await import("@/lib/roles.server");
+      const { isAdmin } = await resolveRoles(context);
+      if (!isAdmin) return [];
       const term = (data?.search ?? "").trim();
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -648,10 +652,16 @@ export const adminStats = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertStaff(context);
+    // Só Admin vê saldo/receita. Moderador/Suporte recebem receita 0 (a UI já esconde o card).
+    const { resolveRoles } = await import("@/lib/roles.server");
+    const { isAdmin } = await resolveRoles(context);
     const { count: users } = await context.supabase.from("profiles").select("*", { count: "exact", head: true });
     const { count: licenses } = await context.supabase.from("licenses").select("*", { count: "exact", head: true }).eq("revoked", false);
-    const { data: paid } = await context.supabase.from("orders").select("amount").eq("status", "paid");
-    const revenue = (paid ?? []).reduce((s, r) => s + Number(r.amount), 0);
+    let revenue = 0;
+    if (isAdmin) {
+      const { data: paid } = await context.supabase.from("orders").select("amount").eq("status", "paid");
+      revenue = (paid ?? []).reduce((s, r) => s + Number(r.amount), 0);
+    }
     return { users: users ?? 0, licenses: licenses ?? 0, revenue };
   });
 

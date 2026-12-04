@@ -6,17 +6,25 @@
  * controla a interface e serve de documentação para a equipe.
  */
 
-export type Role = "admin" | "moderator" | "user";
+export type Role = "admin" | "moderator" | "support" | "user";
 
+/**
+ * ATENÇÃO ao mapeamento histórico de nomes (os botões de atribuir cargo gravam assim):
+ *   - DB "moderator"  = rótulo "Suporte"   → só a Central da Equipe (atendimento).
+ *   - DB "support"    = rótulo "Moderador" → painel operacional SEM financeiro.
+ *   - DB "admin"      = "Admin"            → tudo.
+ */
 export const ROLE_LABEL: Record<Role, string> = {
   admin: "Admin",
   moderator: "Suporte",
+  support: "Moderador",
   user: "Cliente",
 };
 
 export const ROLE_DESC: Record<Role, string> = {
   admin: "Acesso total: financeiro, licenças, equipe e sistema.",
-  moderator: "Atendimento: chat, tickets, fila de APK e consulta de pedidos.",
+  moderator: "Suporte: apenas a Central da Equipe (chat, tickets, APKs e comprovantes).",
+  support: "Moderador: atendimento, clientes e conteúdo. Sem financeiro, saldo ou sistema.",
   user: "Cliente comum: apenas o próprio painel.",
 };
 
@@ -37,18 +45,29 @@ export type Capability =
   | "announcements.create" | "announcements.approve" | "announcements.publish"
   | "staff.manage" | "system.selftest" | "tutorials.manage" | "redeem.manage";
 
-const SUPPORT_CAPS: Capability[] = [
-  "view.overview", "view.chat", "view.apk", "view.users", "view.orders", "view.licenses",
-  "chat.reply", "chat.assume", "chat.close", "apk.manage",
-  "announcements.create", "tutorials.manage", "license.issue", "redeem.manage",
+/** Suporte (DB "moderator"): SÓ a Central da Equipe — chat/tickets/APKs/comprovantes. */
+const SUPORTE_CAPS: Capability[] = [
+  "view.chat", "chat.reply", "chat.assume", "chat.close",
+  "view.apk", "apk.manage",
 ];
 
+/**
+ * Moderador (DB "support"): atendimento + clientes/licenças + conteúdo.
+ * NUNCA financeiro/saldo (pedidos, reembolsos, indicações, mercado), sistema,
+ * auditoria nem gestão de equipe.
+ */
+const MODERADOR_CAPS: Capability[] = [
+  ...SUPORTE_CAPS,
+  "view.users", "view.licenses", "license.issue", "redeem.manage",
+  "announcements.create", "tutorials.manage",
+];
 
+/** Admin: tudo. */
 const ALL_CAPS: Capability[] = [
-  ...SUPPORT_CAPS,
-  "view.referrals", "view.refunds", "view.market", "view.updates", "view.staff",
-  "view.system", "view.audit",
-  "license.issue", "license.extend", "license.revoke", "order.reconcile",
+  ...MODERADOR_CAPS,
+  "view.overview", "view.orders", "view.referrals", "view.refunds",
+  "view.market", "view.updates", "view.staff", "view.system", "view.audit",
+  "license.extend", "license.revoke", "order.reconcile",
   "refund.decide", "referral.pay", "market.edit", "updates.publish",
   "announcements.approve", "announcements.publish",
   "staff.manage", "system.selftest",
@@ -56,13 +75,23 @@ const ALL_CAPS: Capability[] = [
 
 export const ROLE_CAPS: Record<Role, Capability[]> = {
   admin: ALL_CAPS,
-  moderator: SUPPORT_CAPS,
+  support: MODERADOR_CAPS, // DB "support" = Moderador
+  moderator: SUPORTE_CAPS, // DB "moderator" = Suporte
   user: [],
 };
 
 export function can(role: Role | null | undefined, cap: Capability): boolean {
   if (!role) return false;
   return ROLE_CAPS[role]?.includes(cap) ?? false;
+}
+
+/**
+ * Quem pode ABRIR o painel /admin: Admin e Moderador (DB "support").
+ * Suporte (DB "moderator") NÃO entra no /admin — usa só a Central da Equipe
+ * (StaffDeskCard no dashboard), que já é liberada pelo RPC `is_staff`.
+ */
+export function canOpenAdminPanel(role: Role | null | undefined): boolean {
+  return role === "admin" || role === "support";
 }
 
 

@@ -15,15 +15,16 @@ async function loadRole(uid: string): Promise<Role> {
   const { data, error } = await supabase.from("user_roles").select("role").eq("user_id", uid);
   if (!error) {
     const roles = (data ?? []).map((r: any) => String(r.role));
+    // Precedência por nível de acesso: admin > support(Moderador) > moderator(Suporte).
     if (roles.includes("admin")) return "admin";
-    // "support" enxerga as mesmas telas de atendimento que "moderator".
-    if (roles.includes("moderator") || roles.includes("support")) return "moderator";
+    if (roles.includes("support")) return "support"; // Moderador: painel sem financeiro
+    if (roles.includes("moderator")) return "moderator"; // Suporte: só Central da Equipe
     return "user";
   }
   // Leitura falhou (permissão/cache de schema): confirma no servidor.
   try {
     const res: any = await getMyRole({});
-    if (res?.role === "admin" || res?.role === "moderator") return res.role;
+    if (res?.role === "admin" || res?.role === "support" || res?.role === "moderator") return res.role;
   } catch {
     /* mantém "user" */
   }
@@ -49,4 +50,5 @@ export async function fetchMyRole(userId?: string | null): Promise<Role> {
 
 export function clearRoleCache() { cache.clear(); }
 
-export const isStaffRole = (r: Role | null | undefined) => r === "admin" || r === "moderator";
+export const isStaffRole = (r: Role | null | undefined) =>
+  r === "admin" || r === "moderator" || r === "support";

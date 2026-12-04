@@ -40,8 +40,8 @@ function StateBox({ children }: { children: React.ReactNode }) {
 
 const ROLE_OPTIONS = [
   { value: "admin", label: "Admin", desc: "Acesso total: financeiro, licenças, equipe e sistema." },
-  { value: "moderator", label: "Suporte", desc: "Atendimento: chat, tickets, fila de APK e pedidos." },
-  { value: "support", label: "Moderador", desc: "Mesmas telas de atendimento do Suporte." },
+  { value: "moderator", label: "Suporte", desc: "Só a Central da Equipe: chat, tickets, APKs e comprovantes." },
+  { value: "support", label: "Moderador", desc: "Atendimento + clientes e licenças + conteúdo. Sem financeiro, saldo nem sistema." },
 ] as const;
 
 const roleLabel = (r: string) => (r === "moderator" ? "Suporte" : r === "support" ? "Moderador" : r === "admin" ? "Admin" : r);
@@ -268,7 +268,7 @@ function AdminStaffPage() {
                               </div>
                               <div className="flex shrink-0 gap-1">
                                 {m.roles.map((r: string) => (
-                                  <Badge key={r} variant={r === "admin" ? "default" : "secondary"} className="text-[9px] uppercase">{r === "moderator" ? "suporte" : r}</Badge>
+                                  <Badge key={r} variant={r === "admin" ? "default" : "secondary"} className="text-[9px] uppercase">{roleLabel(r)}</Badge>
                                 ))}
                               </div>
                             </div>
