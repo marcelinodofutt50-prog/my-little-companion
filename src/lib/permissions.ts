@@ -109,6 +109,7 @@ export const SECTION_CAP: Record<string, Capability> = {
   users: "view.users",
   licenses: "view.licenses",
   orders: "view.orders",
+  receipts: "view.orders",
   market: "view.market",
   referrals: "view.referrals",
   refunds: "view.refunds",

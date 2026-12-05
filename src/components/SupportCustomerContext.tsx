@@ -96,11 +96,13 @@ export function SupportCustomerContext({
     }
   };
 
+  // Só busca o perfil-360 (pesado: ~16 consultas) quando a ficha está aberta ou
+  // já em cache. Recolhida, o ticket abre na hora — a ficha carrega ao expandir.
   useEffect(() => {
     setData(ctxCache.get(userId) ?? null);
-    void fetchData();
+    if (open || ctxCache.has(userId)) void fetchData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
+  }, [userId, open]);
 
   const licenses: any[] = data?.licenses ?? [];
   const activeLicenses = licenses.filter(
