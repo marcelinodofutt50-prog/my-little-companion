@@ -7,9 +7,12 @@ import { forceReloadSchema } from "@/lib/admin.functions";
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async () => {
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) throw redirect({ to: "/auth" });
-    return { user: data.user };
+    // Guard de UI: lê a sessão local (instantâneo), sem ida à rede a cada troca
+    // de aba. A validação real do token acontece no servidor (requireSupabaseAuth)
+    // em toda chamada de dado.
+    const { data } = await supabase.auth.getSession();
+    if (!data.session?.user) throw redirect({ to: "/auth" });
+    return { user: data.session.user };
   },
   component: AuthenticatedLayout,
 });

@@ -9,36 +9,31 @@ export const getShadowPassData = createServerFn({ method: "GET" })
     const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // 0. Recalcula o tier VIP com base em compras/indicações reais
-    try {
-      await supabaseAdmin.rpc("recalc_vip_tier", { _user_id: userId });
-    } catch (e) {
-      console.warn("[ShadowPass] recalc_vip_tier indisponível:", (e as any)?.message);
-    }
+    // 0. RPCs de escrita (recalc de tier VIP + sorteio idempotente) em paralelo,
+    //    antes das leituras que dependem delas (profile.vip_tier / giveaway).
+    await Promise.all([
+      supabaseAdmin
+        .rpc("recalc_vip_tier", { _user_id: userId })
+        .then(() => {}, (e: any) => console.warn("[ShadowPass] recalc_vip_tier indisponível:", e?.message)),
+      supabaseAdmin
+        .rpc("run_community_giveaway", { _milestone: 1000 })
+        .then(() => {}, (e: any) => console.warn("[ShadowPass] run_community_giveaway indisponível:", e?.message)),
+    ]);
 
-    // 1. Core Profile
-    const { data: profile } = await supabaseAdmin
-      .from("profiles")
-      .select(
-        "id, email, display_name, full_name, created_at, vip_tier, reputation_score, conversions_count, referrals_valid_count, metadata, reward_points, avatar_url",
-      )
-      .eq("id", userId)
-      .maybeSingle();
+    // 1. Leituras principais em paralelo (perfil, fidelidade, tiers).
+    const [{ data: profile }, { data: loyalty }, { data: tiers }] = await Promise.all([
+      supabaseAdmin
+        .from("profiles")
+        .select(
+          "id, email, display_name, full_name, created_at, vip_tier, reputation_score, conversions_count, referrals_valid_count, metadata, reward_points, avatar_url",
+        )
+        .eq("id", userId)
+        .maybeSingle(),
+      supabaseAdmin.from("user_loyalty").select("*").eq("user_id", userId).maybeSingle(),
+      supabaseAdmin.from("loyalty_tier_config").select("*").order("priority", { ascending: true }),
+    ]);
 
     const profileData: any = profile || {};
-
-    // 2. Loyalty & Tiers
-    const { data: loyalty } = await supabaseAdmin
-      .from("user_loyalty")
-      .select("*")
-      .eq("user_id", userId)
-      .maybeSingle();
-
-    const { data: tiers } = await supabaseAdmin
-      .from("loyalty_tier_config")
-      .select("*")
-      .order("priority", { ascending: true });
-
     const tierList = (tiers || []) as any[];
     const currentLoyaltyTier = tierList.find(
       (t) => t.tier === (loyalty?.current_tier || "starter"),
@@ -59,17 +54,11 @@ export const getShadowPassData = createServerFn({ method: "GET" })
       "@/lib/mission-progress.server"
     );
 
-    const { data: missions } = await supabaseAdmin
-      .from("loyalty_missions")
-      .select("*")
-      .eq("status", "active");
-
-    const { data: userMissions } = await supabaseAdmin
-      .from("user_missions")
-      .select("*")
-      .eq("user_id", userId);
-
-    const metrics = await loadMissionMetrics(supabaseAdmin, userId);
+    const [{ data: missions }, { data: userMissions }, metrics] = await Promise.all([
+      supabaseAdmin.from("loyalty_missions").select("*").eq("status", "active"),
+      supabaseAdmin.from("user_missions").select("*").eq("user_id", userId),
+      loadMissionMetrics(supabaseAdmin, userId),
+    ]);
     const meta = (profileData.metadata as any) || {};
 
     const allMissions = (missions || []).map((m: any) => {
@@ -93,15 +82,16 @@ export const getShadowPassData = createServerFn({ method: "GET" })
     const vipMissions = allMissions.filter((m: any) => m.vipOnly);
 
 
-    // 5. Community Goals
-    const { data: goals } = await supabaseAdmin
-      .from("community_goals")
-      .select("*")
-      .order("target_members", { ascending: true });
-
-    const { count: memberCount } = await supabaseAdmin
-      .from("profiles")
-      .select("id", { count: "exact", head: true });
+    // 5. Community Goals + estado do sorteio (idempotente já disparado no topo).
+    const [{ data: goals }, { count: memberCount }, { data: giveaway }] = await Promise.all([
+      supabaseAdmin.from("community_goals").select("*").order("target_members", { ascending: true }),
+      supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }),
+      supabaseAdmin
+        .from("community_giveaways")
+        .select("id, milestone, title, status, eligible_count, winner_count, completed_at")
+        .eq("milestone", 1000)
+        .maybeSingle(),
+    ]);
 
     const currentMemberCount = memberCount || 0;
 
@@ -116,15 +106,7 @@ export const getShadowPassData = createServerFn({ method: "GET" })
       ),
     }));
 
-    // O sorteio é idempotente: antes da meta apenas atualiza a contagem; ao
-    // alcançar 1.000 elegíveis, a função escolhe e persiste os cinco ganhadores.
-    await supabaseAdmin.rpc("run_community_giveaway", { _milestone: 1000 });
-    const { data: giveaway } = await supabaseAdmin
-      .from("community_giveaways")
-      .select("id, milestone, title, status, eligible_count, winner_count, completed_at")
-      .eq("milestone", 1000)
-      .maybeSingle();
-
+    // O sorteio (idempotente) já foi disparado no topo e seu estado lido acima.
     let giveawayWinners: Array<{
       position: number;
       prize_kind: string;

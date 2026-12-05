@@ -7,6 +7,7 @@ import {
   Crown, BadgeCheck, Clock, CreditCard, XCircle, Plus, PlayCircle, AlertTriangle, Ticket,
 } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
+import { LiteYouTube } from "@/components/LiteYouTube";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -309,15 +310,7 @@ function GangstarRemotePage() {
                 <p className="mt-1 max-w-xl text-sm text-muted-foreground">{v.desc}</p>
                 <div className="mt-4 overflow-hidden rounded-2xl border border-border/50 bg-black shadow-xl shadow-black/40">
                   <div className="aspect-video w-full">
-                    <iframe
-                      className="h-full w-full"
-                      src={`https://www.youtube-nocookie.com/embed/${v.id}`}
-                      title={v.title}
-                      loading="lazy"
-                      referrerPolicy="strict-origin-when-cross-origin"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                      allowFullScreen
-                    />
+                    <LiteYouTube id={v.id} title={v.title} />
                   </div>
                 </div>
               </div>
