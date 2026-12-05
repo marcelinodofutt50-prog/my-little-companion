@@ -114,7 +114,7 @@ const PLANS: RemotePlan[] = [
 // Comparativo: BTMob (opção mais em conta) x Gangstar Remote 4.5
 type CompareRow = { label: string; btmob: string | boolean; gangstar: string | boolean };
 const COMPARE: CompareRow[] = [
-  { label: "All Banks — dinheiro infinito", btmob: false, gangstar: true },
+  { label: "All Banks", btmob: false, gangstar: true },
   { label: "Encrypter", btmob: false, gangstar: true },
   { label: "Detecção", btmob: "Detectável", gangstar: "Indetectável" },
   { label: "Bypass Website", btmob: false, gangstar: true },
