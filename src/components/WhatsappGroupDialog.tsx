@@ -32,17 +32,21 @@ export function WhatsappGroupDialog() {
   useEffect(() => {
     if (checked.current) return;
     checked.current = true;
-    supabase.auth.getUser().then(({ data }) => {
+    supabase.auth.getUser().then(async ({ data }) => {
       const uid = data.user?.id;
       if (!uid) return;
+      // O comunicado é só para clientes. Staff (admin/moderador/suporte) não vê.
+      try {
+        const { data: staff } = await supabase.rpc("is_staff", { _user_id: uid });
+        if (staff) return;
+      } catch { /* se a checagem falhar, trata como cliente */ }
       const key = `sd_wa_group_${VERSION}_${uid}`;
       dismissKey.current = key;
       const alreadyDismissed = localStorage.getItem(key) === "1";
       const securitySeen = localStorage.getItem(`sd_sec_ack_${uid}`) === "1";
       // Espera o aviso de segurança do primeiro acesso; aí mostra na vez seguinte.
       if (alreadyDismissed || !securitySeen) return;
-      const t = setTimeout(() => setOpen(true), 700);
-      return () => clearTimeout(t);
+      setTimeout(() => setOpen(true), 700);
     }).catch(() => {});
   }, []);
 
