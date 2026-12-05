@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 const AdminSupportPanel = lazy(() => import("@/components/support/AdminSupportPanel").then((m) => ({ default: m.AdminSupportPanel })));
 const AdminApkPanel = lazy(() => import("@/components/AdminApkPanel").then((m) => ({ default: m.AdminApkPanel })));
 const SupportStatsPanel = lazy(() => import("@/components/support/SupportStatsPanel").then((m) => ({ default: m.SupportStatsPanel })));
+const SupportStaffMetrics = lazy(() => import("@/components/support/SupportStaffMetrics").then((m) => ({ default: m.SupportStaffMetrics })));
 const AdminPurchaseEvidence = lazy(() => import("@/components/admin/AdminPurchaseEvidence").then((m) => ({ default: m.AdminPurchaseEvidence })));
 
 type Tab = "chat" | "stats" | "apk" | "receipts";
@@ -43,7 +44,12 @@ export function StaffDeskCard() {
           </div>
           <Suspense fallback={<div className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Carregando…</div>}>
             {tab === "chat" && <AdminSupportPanel />}
-            {tab === "stats" && <SupportStatsPanel />}
+            {tab === "stats" && (
+              <div className="space-y-4">
+                <SupportStaffMetrics />
+                <SupportStatsPanel />
+              </div>
+            )}
             {tab === "apk" && <AdminApkPanel />}
             {tab === "receipts" && <AdminPurchaseEvidence />}
           </Suspense>
