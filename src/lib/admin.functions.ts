@@ -1062,17 +1062,48 @@ export const adminCreateLicenseForClient = createServerFn({ method: "POST" })
     // Verificação de Cota para Staff (Moderadores) - Admins ignoram
     const { isAdmin } = await (await import("@/lib/roles.server")).resolveRoles(context);
     if (!isAdmin) {
-      // A RPC/ tabelas de cota podem não existir em todos os ambientes.
-      // Nesse caso não podemos bloquear a emissão (era o motivo do erro
-      // "limite diário" aparecendo mesmo com HOJE 0/5).
       const { data: quotaOk, error: quotaErr } = await context.supabase.rpc(
         'check_license_quota' as any,
         { _staff_id: context.userId },
       );
-      if (!quotaErr && quotaOk === false) {
+      let overQuota = false;
+      if (!quotaErr) {
+        overQuota = quotaOk === false;
+      } else {
+        // FAIL-CLOSED: se a RPC de cota falhar/estiver ausente, NÃO liberamos —
+        // contamos direto em license_generation_logs (que sempre existe) e
+        // bloqueamos se passou do limite. Assim um moderador não consegue emitir
+        // ilimitado só porque a RPC quebrou.
+        console.warn("[quota] check_license_quota indisponível, usando contagem direta:", quotaErr.message);
+        const { supabaseAdmin: quotaDb } = await import("@/integrations/supabase/client.server");
+        const now = new Date();
+        const startDay = new Date(now);
+        startDay.setHours(0, 0, 0, 0);
+        const startMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+        const { data: qrow } = await quotaDb
+          .from("support_quotas" as any)
+          .select("daily_limit, monthly_limit")
+          .eq("user_id", context.userId)
+          .maybeSingle();
+        const dailyLimit = (qrow as any)?.daily_limit ?? 5;
+        const monthlyLimit = (qrow as any)?.monthly_limit ?? 30;
+        const [dailyRes, monthlyRes] = await Promise.all([
+          quotaDb
+            .from("license_generation_logs" as any)
+            .select("id", { count: "exact", head: true })
+            .eq("staff_id", context.userId)
+            .gte("created_at", startDay.toISOString()),
+          quotaDb
+            .from("license_generation_logs" as any)
+            .select("id", { count: "exact", head: true })
+            .eq("staff_id", context.userId)
+            .gte("created_at", startMonth.toISOString()),
+        ]);
+        overQuota = (dailyRes.count ?? 0) >= dailyLimit || (monthlyRes.count ?? 0) >= monthlyLimit;
+      }
+      if (overQuota) {
         throw new Error("Você atingiu seu limite diário ou mensal de geração de licenças manuais. Solicite liberação a um administrador.");
       }
-      if (quotaErr) console.warn("[quota] check_license_quota indisponível:", quotaErr.message);
     }
 
 

@@ -20,10 +20,56 @@ export const listMyNotifications = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { ago } = await import("@/lib/notifications.server");
     const { resolveRoles } = await import("@/lib/roles.server");
-    const { isStaff } = await resolveRoles(context);
+    const { isStaff, isAdmin } = await resolveRoles(context);
     const items: AppNotification[] = [];
 
     if (isStaff) {
+      // Alerta de abuso: moderadores que bateram o limite diário de licenças hoje.
+      // Só o admin vê (um mod não é alertado sobre si mesmo).
+      if (isAdmin) {
+        try {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const startDay = new Date();
+          startDay.setHours(0, 0, 0, 0);
+          const { data: todayLogs } = await supabaseAdmin
+            .from("license_generation_logs" as any)
+            .select("staff_id")
+            .gte("created_at", startDay.toISOString());
+          const counts = new Map<string, number>();
+          for (const r of (todayLogs ?? []) as any[]) {
+            if (r.staff_id) counts.set(r.staff_id, (counts.get(r.staff_id) ?? 0) + 1);
+          }
+          const staffIds = [...counts.keys()];
+          if (staffIds.length) {
+            const [{ data: quotas }, { data: profs }, { data: admins }] = await Promise.all([
+              supabaseAdmin.from("support_quotas" as any).select("user_id, daily_limit").in("user_id", staffIds),
+              supabaseAdmin.from("profiles").select("id, email").in("id", staffIds),
+              supabaseAdmin.from("user_roles" as any).select("user_id").eq("role", "admin").in("user_id", staffIds),
+            ]);
+            const limitMap = new Map((quotas ?? []).map((q: any) => [q.user_id, q.daily_limit ?? 5]));
+            const emailMap = new Map((profs ?? []).map((p: any) => [p.id, p.email]));
+            const adminSet = new Set((admins ?? []).map((a: any) => a.user_id));
+            for (const [id, count] of counts) {
+              if (adminSet.has(id)) continue; // admins emitem sem limite
+              const limit = limitMap.get(id) ?? 5;
+              if (count >= limit) {
+                items.push({
+                  id: `license-cap-${id}-${count}`,
+                  kind: "license",
+                  title: "Moderador atingiu o limite diário de licenças",
+                  description: `${emailMap.get(id) ?? "Equipe"} emitiu ${count}/${limit} licenças hoje. Confira em Cotas da Equipe.`,
+                  createdAt: ago(new Date().toISOString()),
+                  href: "/admin?tab=quotas",
+                  actionLabel: "Ver cotas",
+                });
+              }
+            }
+          }
+        } catch (e) {
+          console.warn("[notifications] alerta de cota indisponível:", (e as any)?.message);
+        }
+      }
+
       // Admin: tickets com mensagens não lidas pela equipe
       const { data: threads } = await context.supabase
         .from("support_threads")
