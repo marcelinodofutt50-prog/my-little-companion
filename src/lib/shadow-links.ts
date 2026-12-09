@@ -4,6 +4,9 @@
  */
 export const SHADOW_WHATSAPP_GROUP_URL = "https://chat.whatsapp.com/GqnZYiBJKfZCmUtcIq5rfK";
 
+/** Bot oficial no Telegram que gera o teste grátis (24h) da Gangstar Remote. */
+export const GANGSTAR_TELEGRAM_BOT_URL = "https://t.me/gangstar_remote_bot";
+
 /** Mensagem de boas-vindas que o atendente envia ao cliente novo com o grupo. */
 export function whatsappGroupWelcome(): string {
   return (

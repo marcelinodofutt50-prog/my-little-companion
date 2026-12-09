@@ -4,11 +4,12 @@ import { motion } from "framer-motion";
 import {
   Radio, ShieldCheck, Cpu, Fingerprint, SatelliteDish,
   Terminal, Zap, ArrowRight, CheckCircle2, Lock, Headset,
-  Crown, BadgeCheck, Clock, CreditCard, XCircle, Plus, PlayCircle, AlertTriangle, Ticket,
+  Crown, BadgeCheck, Clock, CreditCard, XCircle, Plus, PlayCircle, AlertTriangle, Ticket, Send,
 } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { LiteYouTube } from "@/components/LiteYouTube";
 import { Button } from "@/components/ui/button";
+import { GANGSTAR_TELEGRAM_BOT_URL } from "@/lib/shadow-links";
 import { Card } from "@/components/ui/card";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -375,6 +376,40 @@ function GangstarRemotePage() {
                 </div>
               </div>
             ))}
+          </div>
+        </section>
+
+        {/* TESTE GRÁTIS (via bot do Telegram) */}
+        <section id="teste-gratis" className="scroll-mt-24 px-4 py-6">
+          <div className="relative mx-auto max-w-5xl overflow-hidden rounded-2xl border border-sky-500/30 bg-gradient-to-br from-sky-500/10 via-background to-background p-6 md:p-8">
+            <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-sky-500/10 blur-3xl" />
+            <div className="relative flex flex-col items-start gap-5 md:flex-row md:items-center md:justify-between">
+              <div className="max-w-2xl">
+                <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-xs font-semibold text-sky-400">
+                  <Ticket className="h-3.5 w-3.5" /> Teste grátis • 24 horas
+                </div>
+                <h2 className="font-display text-2xl font-bold tracking-tight md:text-3xl">
+                  Testa a Gangstar de graça por 1 dia
+                </h2>
+                <p className="mt-2 text-sm text-muted-foreground md:text-base">
+                  O teste é criado na hora pelo nosso bot oficial no Telegram. Toque no botão, manda{" "}
+                  <span className="rounded bg-muted/60 px-1 font-mono text-foreground">/start</span> e recebe sua conta
+                  de 24h (Modo Rápido) — usuário, senha e painel.
+                </p>
+                <p className="mt-2 font-mono text-xs text-sky-400">@gangstar_remote_bot</p>
+              </div>
+              <a
+                href={GANGSTAR_TELEGRAM_BOT_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full shrink-0 md:w-auto"
+              >
+                <Button size="lg" className="w-full gap-2 bg-sky-500 text-white hover:bg-sky-600 md:w-auto">
+                  <Send className="h-4 w-4" /> Pegar teste no Telegram
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </a>
+            </div>
           </div>
         </section>
 
