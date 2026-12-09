@@ -5,7 +5,9 @@ import { filterPublicTutorials, isTutorialPublic } from "@/lib/tutorial-access.s
 
 export const listPublicTutorials = createServerFn({ method: "GET" })
   .validator((input: unknown) => z.object({
-    page: z.number().int().min(1).default(1),
+    // Um page absurdo (bot sondando overflow, ex. 1e9) viraria um offset gigante
+    // que o PostgREST rejeita com 416. Limitamos e, se vier inválido, cai em 1.
+    page: z.number().int().min(1).max(100000).catch(1),
     limit: z.number().int().min(1).max(100).default(12),
     category: z.string().optional(),
     difficulty: z.string().optional(),
@@ -47,6 +49,25 @@ export const listPublicTutorials = createServerFn({ method: "GET" })
     const { data: tutorials, error, count, status, statusText } = await query;
 
     if (error) {
+      // 416 (PGRST103) = offset além do fim da lista: página inexistente ou
+      // número de página inválido. Não é falha — devolvemos página vazia com a
+      // contagem real, sem poluir os logs de erro.
+      if (error.code === "PGRST103") {
+        let countQuery = supabaseAdmin
+          .from("tutorials")
+          .select("*", { count: "exact", head: true })
+          .eq("is_active", true);
+        if (data.category && data.category !== "Tudo") {
+          countQuery = countQuery.eq("category", data.category);
+        }
+        if (data.search) {
+          const s = safeSearch(data.search);
+          if (s) countQuery = countQuery.or(`title.ilike.%${s}%,description.ilike.%${s}%`);
+        }
+        const { count: total } = await countQuery;
+        return { items: [], total: total ?? 0, page: data.page, limit: data.limit };
+      }
+
       console.error(`[public-tutorials] List FAILED! Status: ${status} (${statusText})`, {
         code: error.code,
         message: error.message,
