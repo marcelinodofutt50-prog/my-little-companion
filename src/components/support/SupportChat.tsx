@@ -9,6 +9,7 @@ import { createPortal } from "react-dom";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { SecurityPinCard } from "@/components/SecurityPinCard";
+import { PriceHintBar } from "@/components/support/PriceHintBar";
 import {
   useThreadSummary,
   SupportSummaryTrigger,
@@ -231,8 +232,8 @@ const ROLE_STYLES: Record<string, string> = {
 
 const ROLE_LABELS: Record<string, string> = {
   admin: "Administrador",
-  support: "Suporte",
-  moderator: "Moderação",
+  support: "Moderador", // DB "support" = Moderador
+  moderator: "Suporte", // DB "moderator" = Suporte
   staff: "Equipe Shadow",
 };
 
@@ -574,15 +575,37 @@ export function SupportChat({
     [msgs, userId, isAdmin, customerName, senders],
   );
 
-  // Último atendente que respondeu — mostrado no topo para o cliente saber com quem fala.
+  // Atendente que está REALMENTE conduzindo: quem mais respondeu nesta conversa
+  // (desempate pelo mais recente). Assim uma mensagem pontual de alguém de cargo
+  // maior (ex.: o dono passando) não "rouba" o lugar de quem está atendendo.
   const currentAgent = useMemo(() => {
     if (isAdmin) return undefined;
-    for (let i = msgs.length - 1; i >= 0; i--) {
-      const m = msgs[i]!;
-      if (m.is_admin && m.sender_id && senders[m.sender_id]) return senders[m.sender_id];
+    const count = new Map<string, number>();
+    const lastIdx = new Map<string, number>();
+    msgs.forEach((m, i) => {
+      if (m.is_admin && !m.is_system && m.sender_id && senders[m.sender_id]) {
+        count.set(m.sender_id, (count.get(m.sender_id) ?? 0) + 1);
+        lastIdx.set(m.sender_id, i);
+      }
+    });
+    if (count.size === 0) return undefined;
+    let bestId: string | undefined;
+    for (const [id, n] of count) {
+      if (!bestId) { bestId = id; continue; }
+      const bn = count.get(bestId)!;
+      if (n > bn || (n === bn && lastIdx.get(id)! > lastIdx.get(bestId)!)) bestId = id;
     }
-    return undefined;
+    return bestId ? senders[bestId] : undefined;
   }, [msgs, senders, isAdmin]);
+
+  // Para o staff: o cliente falou de preço/desconto? Então mostramos o teto.
+  const pricingIntent = useMemo(() => {
+    if (!isAdmin) return false;
+    const re = /pre[çc]o|valor|quanto|custa|desconto|pagar|pago|barat|promo|vital[íi]cio|mensal|semanal|r\$|reais|pila|conto/i;
+    return msgs
+      .slice(-8)
+      .some((m) => !m.is_admin && !m.is_system && m.body && re.test(m.body));
+  }, [msgs, isAdmin]);
 
 
   const scrollToBottom = (behavior: ScrollBehavior = "smooth") => {
@@ -1091,6 +1114,7 @@ export function SupportChat({
         </ToolbarGroup>
         </div>
       </Toolbar>
+      {isAdmin && pricingIntent && <PriceHintBar />}
       {currentAgent && (
         <div className="flex items-center gap-2 border-b border-border/40 bg-card/40 px-3 py-2">
           <span className="font-mono text-[9px] uppercase tracking-widest text-muted-foreground">

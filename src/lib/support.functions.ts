@@ -15,8 +15,8 @@ export type SupportSender = {
 
 const ROLE_LABELS: Record<string, string> = {
   admin: "Administrador",
-  support: "Suporte",
-  moderator: "Moderação",
+  support: "Moderador", // DB "support" = Moderador
+  moderator: "Suporte", // DB "moderator" = Suporte
   staff: "Equipe Shadow",
 };
 
