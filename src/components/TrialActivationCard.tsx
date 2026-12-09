@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Gift, Loader2, Copy, GraduationCap, ArrowRight } from "lucide-react";
+import { Gift, Loader2, Copy, GraduationCap, ArrowRight, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { generateTrial } from "@/lib/license.functions";
@@ -9,6 +9,7 @@ import { getDeviceSignature } from "@/lib/device-signature";
 import { TrialConsentDialog } from "@/components/TrialConsentDialog";
 import { AccountProtectionDialog } from "@/components/AccountProtectionDialog";
 import { getPendingRecoveryCode, clearPendingRecoveryCode } from "@/lib/pending-recovery-code";
+import { GANGSTAR_TELEGRAM_BOT_URL } from "@/lib/shadow-links";
 
 type TrialResult = {
   username: string;
@@ -152,6 +153,25 @@ export function TrialActivationCard({ onDone, onRefresh }: { onDone?: () => void
             <ArrowRight className="h-4 w-4 shrink-0 text-primary transition-transform group-hover:translate-x-0.5" />
           </Link>
         )}
+
+        {/* Teste da Gangstar: criado pelo bot oficial no Telegram (externo ao site). */}
+        <a
+          href={GANGSTAR_TELEGRAM_BOT_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="group flex items-center gap-3 rounded-lg border border-sky-500/30 bg-gradient-to-br from-sky-500/10 to-transparent p-3 transition-colors hover:border-sky-500/50"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-sky-500/30 bg-sky-500/10 text-sky-400">
+            <Send className="h-4 w-4" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-bold text-foreground">Quer testar a Gangstar?</span>
+            <span className="mt-0.5 block text-xs text-muted-foreground">
+              O teste grátis de 24h é pelo nosso bot no Telegram — manda <span className="font-mono">/start</span> e recebe na hora.
+            </span>
+          </span>
+          <ArrowRight className="h-4 w-4 shrink-0 text-sky-400 transition-transform group-hover:translate-x-0.5" />
+        </a>
       </div>
     </section>
   );
