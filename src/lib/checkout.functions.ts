@@ -341,19 +341,33 @@ export const reconcileMyRecentOrders = createServerFn({ method: "POST" })
     let fulfilled = 0;
     for (const order of orders ?? []) {
       try {
-        const { findPaidPaymentForOrder, serverStripeEnv } = await import("./stripe-payments.server");
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { assertCanonicalOrderAmount } = await import("./order-integrity.server");
         const integrity = await assertCanonicalOrderAmount(supabaseAdmin, order as any);
-        let paid = await findPaidPaymentForOrder(serverStripeEnv(), order.id, (order as any).mp_preference_id, integrity.expectedAmount);
+
+        let paid: any = null;
+        // O Stripe é opcional. Se a chave não está configurada (ou o Stripe
+        // falha), isso NÃO pode bloquear a verificação via MercadoPago/PIX, que
+        // é o meio principal. Antes, o erro do Stripe estourava aqui e o PIX
+        // nunca era checado — além de poluir os logs.
+        try {
+          const { findPaidPaymentForOrder, serverStripeEnv } = await import("./stripe-payments.server");
+          paid = await findPaidPaymentForOrder(serverStripeEnv(), order.id, (order as any).mp_preference_id, integrity.expectedAmount);
+        } catch (stripeErr) {
+          const msg = (stripeErr as Error)?.message ?? "";
+          if (!/not configured|STRIPE_SANDBOX_API_KEY|STRIPE_LIVE_API_KEY/i.test(msg)) {
+            console.warn("[reconcileMyRecentOrders] Stripe indisponível:", msg);
+          }
+        }
+
         if (!paid) {
           const { findApprovedMercadoPagoPayment } = await import("./mercadopago.server");
           paid = await findApprovedMercadoPagoPayment(order.id, integrity.expectedAmount);
         }
         if (!paid) continue;
+
         await supabaseAdmin.from("orders").update({ mp_payment_id: String(paid.id) }).eq("id", order.id);
         const { fulfillOrder } = await import("@/lib/fulfillment.server");
-
         const result = await fulfillOrder(order.id);
         if (result.ok) fulfilled += 1;
       } catch (error) {
