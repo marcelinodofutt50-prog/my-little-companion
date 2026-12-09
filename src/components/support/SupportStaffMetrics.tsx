@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Headset, CheckCircle2, KeyRound, Trophy } from "lucide-react";
 import { supportStaffMetrics, type StaffMetric } from "@/lib/support-metrics.functions";
+import { formatBrl } from "@/lib/plans";
 
 const ROLE_LABEL: Record<StaffMetric["role"], string> = {
   admin: "Admin",
@@ -96,6 +97,19 @@ export function SupportStaffMetrics() {
               <KeyRound className="h-3.5 w-3.5 md:hidden" />
               <span className="tabular-nums text-sm font-semibold">{s.licencasMes}</span>
               <span className="text-[10px] text-muted-foreground">de {s.licencasTotal} no total</span>
+            </div>
+
+            {/* Conquistas (fichas de resolução) */}
+            <div className="col-span-2 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/40 pt-2 text-[11px] md:col-span-4">
+              <span className="flex items-center gap-1 text-amber-400">
+                <Trophy className="h-3 w-3" /> {s.resolucoes} resoluç{s.resolucoes === 1 ? "ão" : "ões"}
+              </span>
+              <span className="text-muted-foreground">·</span>
+              <span className="text-cyan-400">
+                {s.novosClientes} novo{s.novosClientes === 1 ? "" : "s"} cliente{s.novosClientes === 1 ? "" : "s"}
+              </span>
+              <span className="text-muted-foreground">·</span>
+              <span className="text-emerald-400">{formatBrl(s.totalVendido)} vendidos</span>
             </div>
           </div>
         ))}

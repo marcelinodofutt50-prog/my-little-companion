@@ -6,6 +6,7 @@ import { Loader2, History } from "lucide-react";
 import { adminSetThreadPriority, adminUpdateThreadCategory, adminMergeDuplicateThreads, adminSearchSupportHistory } from "@/lib/support-admin.functions";
 import { SupportChat } from "./SupportChat";
 import { SupportCustomerContext } from "@/components/SupportCustomerContext";
+import { ResolutionReportDialog } from "@/components/support/ResolutionReportDialog";
 import { SupportLicenseActions } from "@/components/support/SupportLicenseActions";
 import { AdminCustomer360 } from "@/components/admin/lazy-panels";
 import { QuickRepliesDropdown } from "@/components/QuickRepliesDropdown";
@@ -51,6 +52,7 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
   const [prioFilter, setPrioFilter] = useState<string>("all");
   const [awaitingOnly, setAwaitingOnly] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [resolveFor, setResolveFor] = useState<string | null>(null);
   const selectedIdRef = useRef(selectedId);
   selectedIdRef.current = selectedId;
   const ticketOperations = useRef(createChatOperations());
@@ -713,7 +715,7 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
                 </div>
                 <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-2 @3xl:col-span-1 @3xl:flex-nowrap">
                   <ToolbarGroup label="Ações do atendimento">
-                    {selectedThread.status !== "closed" && <Button size="sm" variant="outline" className={toolbarItem} title="Preparar pergunta de confirmação para o cliente" onClick={() => setDraft({ text: "Seu problema foi resolvido? Se estiver tudo certo, confirme aqui com ‘Resolvido’. Se ainda houver alguma pendência, me conte para continuarmos o atendimento.", nonce: Date.now() })}><CheckCircle2 className="h-3 w-3" />Confirmar resolução</Button>}
+                    {selectedThread.status !== "closed" && <Button size="sm" variant="outline" className={toolbarItem} title="Preencher a ficha de resolução e encerrar" onClick={() => setResolveFor(selectedThread.id)}><CheckCircle2 className="h-3 w-3" />Confirmar resolução</Button>}
 
                     {!selectedThread.assigned_to && (
                       <Button
@@ -823,6 +825,12 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
         }}
       />
       )}
+      <ResolutionReportDialog
+        threadId={resolveFor}
+        open={!!resolveFor}
+        onOpenChange={(v) => { if (!v) setResolveFor(null); }}
+        onResolved={() => { setResolveFor(null); setSelectedId(null); loadThreads(); }}
+      />
     </div>
   );
 }
