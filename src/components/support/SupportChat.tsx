@@ -1172,8 +1172,18 @@ export function SupportChat({
         )}
 
         {loading && (
-          <div className="flex items-center justify-center gap-2 py-10 text-xs font-mono uppercase text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" /> Carregando conversa
+          <div className="space-y-3 py-2" aria-busy="true" aria-label="Carregando conversa">
+            {[
+              { me: false, w: "w-3/5" },
+              { me: true, w: "w-2/5" },
+              { me: false, w: "w-4/5" },
+              { me: true, w: "w-1/2" },
+              { me: false, w: "w-1/3" },
+            ].map((b, i) => (
+              <div key={i} className={`flex ${b.me ? "justify-end" : "justify-start"}`}>
+                <div className={`h-10 ${b.w} max-w-[75%] animate-pulse rounded-2xl ${b.me ? "bg-primary/15" : "bg-muted/50"}`} />
+              </div>
+            ))}
           </div>
         )}
 

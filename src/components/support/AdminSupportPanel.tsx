@@ -587,9 +587,17 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
               </div>
             )
           ) : loading && threads.length === 0 ? (
-            <div className="flex flex-col items-center justify-center p-8 text-muted-foreground">
-              <Loader2 className="h-6 w-6 animate-spin mb-2" />
-              <span className="text-[10px] font-mono uppercase">Sincronizando...</span>
+            <div className="divide-y divide-border/20" aria-busy="true" aria-label="Carregando tickets">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="flex flex-col gap-2 p-3">
+                  <div className="flex items-center justify-between">
+                    <div className="h-2.5 w-24 animate-pulse rounded bg-muted/50" />
+                    <div className="h-2.5 w-10 animate-pulse rounded bg-muted/40" />
+                  </div>
+                  <div className="h-3 w-3/4 animate-pulse rounded bg-muted/50" />
+                  <div className="h-2.5 w-1/2 animate-pulse rounded bg-muted/30" />
+                </div>
+              ))}
             </div>
           ) : filteredThreads.length === 0 ? (
             <div className="p-8 text-center text-muted-foreground italic text-xs">
