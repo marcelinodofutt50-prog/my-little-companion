@@ -57,16 +57,19 @@ export const supportStaffMetrics = createServerFn({ method: "GET" })
 
     const rows = await Promise.all(
       staffIds.map(async (id): Promise<StaffMetric> => {
-        const [atendidos, finalizados, licTotal, licMes, resols] = await Promise.all([
+        const [atendidos, finalizados, licTotal, licMes, resolucoesRes, novosRes, vendasRes] = await Promise.all([
           supabaseAdmin.from("support_threads").select("id", { count: "exact", head: true }).eq("assigned_to", id),
           supabaseAdmin.from("support_threads").select("id", { count: "exact", head: true }).eq("closed_by", id),
           supabaseAdmin.from("license_generation_logs" as any).select("id", { count: "exact", head: true }).eq("staff_id", id),
           supabaseAdmin.from("license_generation_logs" as any).select("id", { count: "exact", head: true }).eq("staff_id", id).gte("created_at", monthIso),
-          supabaseAdmin.from("support_resolutions" as any).select("became_customer, amount_bought").eq("resolved_by", id),
+          // Contagens exatas (não limitadas a 1000 linhas):
+          supabaseAdmin.from("support_resolutions" as any).select("id", { count: "exact", head: true }).eq("resolved_by", id),
+          supabaseAdmin.from("support_resolutions" as any).select("id", { count: "exact", head: true }).eq("resolved_by", id).eq("became_customer", true),
+          // Só as fichas que viraram venda (bem menos linhas) para somar o valor:
+          supabaseAdmin.from("support_resolutions" as any).select("amount_bought").eq("resolved_by", id).eq("became_customer", true),
         ]);
-        const fichas = (resols.data ?? []) as any[];
-        const novosClientes = fichas.filter((f) => f.became_customer).length;
-        const totalVendido = fichas.reduce((s, f) => s + (Number(f.amount_bought) || 0), 0);
+        const novosClientes = novosRes.count ?? 0;
+        const totalVendido = ((vendasRes.data ?? []) as any[]).reduce((s, f) => s + (Number(f.amount_bought) || 0), 0);
         return {
           id,
           name: nameOf.get(id) ?? "Equipe",
@@ -75,7 +78,7 @@ export const supportStaffMetrics = createServerFn({ method: "GET" })
           finalizados: finalizados.count ?? 0,
           licencasTotal: licTotal.count ?? 0,
           licencasMes: licMes.count ?? 0,
-          resolucoes: fichas.length,
+          resolucoes: resolucoesRes.count ?? 0,
           novosClientes,
           totalVendido,
         };

@@ -43,8 +43,16 @@ export const adminResolveThread = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!thread) throw new Error("Conversa não encontrada.");
 
-    // 1. Fecha a conversa.
-    const { error: upErr } = await supabaseAdmin
+    // Idempotência: a ficha (conquista) só é gravada se ESTA chamada for a que
+    // realmente encerra. Se o ticket já estava fechado (clique duplo, corrida,
+    // outro atendente), não contamos de novo — mas não quebramos.
+    const wasOpen = (thread as any).status !== "closed";
+    if (!wasOpen) {
+      return { ok: true, recorded: false, alreadyClosed: true };
+    }
+
+    // 1. Fecha a conversa (compare-and-set: só se ainda não estava fechada).
+    const { data: closedRows, error: upErr } = await supabaseAdmin
       .from("support_threads")
       .update({
         status: "closed",
@@ -52,8 +60,14 @@ export const adminResolveThread = createServerFn({ method: "POST" })
         closed_by: context.userId,
         closed_by_name: name,
       })
-      .eq("id", data.threadId);
+      .eq("id", data.threadId)
+      .neq("status", "closed")
+      .select("id");
     if (upErr) throw new Error(`Não foi possível encerrar a conversa: ${upErr.message}`);
+    // Alguém fechou entre a leitura e o update: não duplica a conquista.
+    if (!closedRows || closedRows.length === 0) {
+      return { ok: true, recorded: false, alreadyClosed: true };
+    }
 
     // 2. Grava a ficha (conquista). Só considera valor quando virou cliente.
     const amount =
