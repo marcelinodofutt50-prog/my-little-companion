@@ -3,6 +3,7 @@ import { Megaphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
+import { SHADOW_WHATSAPP_GROUP_URL } from "@/lib/shadow-links";
 
 /** Logo oficial do WhatsApp (glifo single-color, herda a cor via currentColor). */
 function WhatsAppGlyph({ className }: { className?: string }) {
@@ -13,8 +14,8 @@ function WhatsAppGlyph({ className }: { className?: string }) {
   );
 }
 
-/** Link oficial do grupo. Trocou o grupo? Atualize aqui e suba a VERSION. */
-const WHATSAPP_URL = "https://chat.whatsapp.com/GqnZYiBJKfZCmUtcIq5rfK";
+/** Link oficial do grupo (centralizado em shadow-links). Suba a VERSION para re-anunciar. */
+const WHATSAPP_URL = SHADOW_WHATSAPP_GROUP_URL;
 /** Suba a versão pra re-anunciar o grupo pra todo mundo de novo. */
 const VERSION = "v1";
 

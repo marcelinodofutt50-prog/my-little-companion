@@ -10,6 +10,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { SecurityPinCard } from "@/components/SecurityPinCard";
 import { PriceHintBar } from "@/components/support/PriceHintBar";
+import { whatsappGroupWelcome } from "@/lib/shadow-links";
 import {
   useThreadSummary,
   SupportSummaryTrigger,
@@ -1476,6 +1477,22 @@ export function SupportChat({
                     <MessageSquarePlus className="h-3 w-3" /> {q.label}
                   </Button>
                 ))}
+              </ToolbarGroup>
+            )}
+            {isAdmin && (
+              <ToolbarGroup label="Novo cliente">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 gap-1 rounded-none border border-emerald-500/30 bg-emerald-500/10 px-2.5 font-mono text-[10px] uppercase tracking-wider text-emerald-400 hover:bg-emerald-500/20"
+                  title="Inserir a mensagem com o link do grupo de clientes para enviar ao cliente novo"
+                  onClick={() =>
+                    setBody((prev) => (prev.trim() ? prev.replace(/\s*$/, "") + "\n\n" + whatsappGroupWelcome() : whatsappGroupWelcome()))
+                  }
+                >
+                  <Send className="h-3 w-3" /> Grupo de clientes
+                </Button>
               </ToolbarGroup>
             )}
             {isAdmin && (
