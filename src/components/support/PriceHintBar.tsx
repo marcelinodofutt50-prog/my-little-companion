@@ -53,10 +53,10 @@ function matchPlans(text: string, plans: PlanPricing[]): PlanPricing[] {
  * recolhida.
  */
 export function PriceHintBar({
-  customerText = "",
+  customerMessages = [],
   intent = false,
 }: {
-  customerText?: string;
+  customerMessages?: string[];
   intent?: boolean;
 }) {
   const fn = useServerFn(listPlanPricing);
@@ -74,7 +74,16 @@ export function PriceHintBar({
       .catch(() => {});
   }, [fn]);
 
-  const matched = useMemo(() => (rows ? matchPlans(customerText, rows) : []), [rows, customerText]);
+  // Contexto por recência: varre do mais recente ao mais antigo e para no
+  // ÚLTIMO produto que o cliente falou. Nada de juntar vários.
+  const matched = useMemo(() => {
+    if (!rows) return [];
+    for (let i = customerMessages.length - 1; i >= 0; i--) {
+      const m = matchPlans(customerMessages[i] ?? "", rows);
+      if (m.length) return m;
+    }
+    return [];
+  }, [rows, customerMessages]);
 
   // Nada relevante: nem produto citado, nem fala de preço.
   if (!intent && matched.length === 0) return null;

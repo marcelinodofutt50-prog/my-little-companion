@@ -608,14 +608,14 @@ export function SupportChat({
       .some((m) => !m.is_admin && !m.is_system && m.body && re.test(m.body));
   }, [msgs, isAdmin]);
 
-  // Texto recente do cliente, para detectar QUAL produto ele está falando.
-  const customerText = useMemo(() => {
-    if (!isAdmin) return "";
+  // Mensagens recentes do cliente (em ordem), para detectar o ÚLTIMO produto
+  // que ele falou — o aviso prioriza o mais recente.
+  const customerMessages = useMemo(() => {
+    if (!isAdmin) return [] as string[];
     return msgs
       .filter((m) => !m.is_admin && !m.is_system && m.body)
-      .slice(-3)
-      .map((m) => m.body)
-      .join("  \n  ");
+      .slice(-5)
+      .map((m) => m.body as string);
   }, [msgs, isAdmin]);
 
 
@@ -1125,7 +1125,7 @@ export function SupportChat({
         </ToolbarGroup>
         </div>
       </Toolbar>
-      {isAdmin && <PriceHintBar customerText={customerText} intent={pricingIntent} />}
+      {isAdmin && <PriceHintBar customerMessages={customerMessages} intent={pricingIntent} />}
       {currentAgent && (
         <div className="flex items-center gap-2 border-b border-border/40 bg-gradient-to-r from-emerald-500/[0.06] to-transparent px-3 py-2">
           <span className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-widest text-muted-foreground">
