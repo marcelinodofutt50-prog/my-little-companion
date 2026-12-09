@@ -274,9 +274,9 @@ function SenderBadge({ sender }: { sender: SenderInfo }) {
           {initials || "S"}
         </span>
       )}
-      <span className="normal-case text-foreground/90">{sender.name}</span>
+      <span className="font-medium normal-case text-foreground/90">{sender.name}</span>
       <span
-        className={`rounded-full border px-1.5 py-px text-[8px] tracking-widest ${
+        className={`rounded-full border px-1.5 py-px text-[8px] font-medium uppercase tracking-wider ${
           ROLE_STYLES[sender.role] ?? ROLE_STYLES['staff']
         }`}
       >
@@ -1117,9 +1117,9 @@ export function SupportChat({
       </Toolbar>
       {isAdmin && pricingIntent && <PriceHintBar />}
       {currentAgent && (
-        <div className="flex items-center gap-2 border-b border-border/40 bg-card/40 px-3 py-2">
-          <span className="font-mono text-[9px] uppercase tracking-widest text-muted-foreground">
-            Falando com
+        <div className="flex items-center gap-2 border-b border-border/40 bg-gradient-to-r from-emerald-500/[0.06] to-transparent px-3 py-2">
+          <span className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-widest text-muted-foreground">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" /> Falando com
           </span>
           <SenderBadge sender={currentAgent} />
         </div>

@@ -46,11 +46,11 @@ function Chip({
   return (
     <span
       title={title ?? label}
-      className={`inline-flex items-center gap-1.5 rounded border px-2 py-1 font-mono text-[10px] uppercase tracking-wider ${cls}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 ${cls}`}
     >
-      <Icon className="h-3 w-3" />
-      <span className="opacity-70">{label}</span>
-      <span className="font-bold tabular-nums">{value}</span>
+      <Icon className="h-3.5 w-3.5 shrink-0 opacity-80" />
+      <span className="font-mono text-[9px] uppercase tracking-wider opacity-60">{label}</span>
+      <span className="font-mono text-xs font-bold tabular-nums">{value}</span>
     </span>
   );
 }
@@ -196,7 +196,7 @@ export function SupportCustomerContext({
                 {hasTrialOnly && activeLicenses.length > 0 && (
                   <Chip icon={AlertTriangle} label="somente" value="trial" tone="warn" />
                 )}
-                <span className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground">
+                <span className="rounded-lg border border-border/40 bg-background/30 px-2.5 py-1 font-mono text-[9px] uppercase tracking-wider text-muted-foreground">
                   cliente desde {dt(data.summary?.firstSeen)}
                 </span>
               </>
