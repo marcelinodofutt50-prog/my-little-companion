@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import { runSchemaHealthCheck } from "@/lib/health-check.functions";
 import { testDatabaseConnection } from "@/lib/diagnostics.functions";
 import { BackToDashboard } from "@/components/BackToDashboard";
+import { supabase } from "@/integrations/supabase/client";
 
 
 export const Route = createFileRoute("/_authenticated/tutoriais")({
@@ -33,12 +34,23 @@ export const Route = createFileRoute("/_authenticated/tutoriais")({
 function TutorialsPage() {
   const [tutorials, setTutorials] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  // Ferramentas de operação (diagnóstico de banco, status de sync) são só para a
+  // equipe. O cliente vê uma Central de Treinamento limpa, sem jargão de infra.
+  const [isStaff, setIsStaff] = useState(false);
   const [selected, setSelected] = useState<any>(null);
   const [completedIds, setCompletedIds] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [activeCategory, setActiveCategory] = useState<string>("Tudo");
   const [syncHistory, setSyncHistory] = useState<{ time: string; status: 'success' | 'error'; type: 'auto' | 'manual'; message?: string }[]>([]);
   const [showSyncStatus, setShowSyncStatus] = useState(false);
+
+  useEffect(() => {
+    supabase.auth.getUser().then(async ({ data }) => {
+      if (!data.user) return;
+      const { data: ok } = await supabase.rpc("is_staff", { _user_id: data.user.id });
+      setIsStaff(!!ok);
+    }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     const saved = localStorage.getItem('shadow_sync_history');
@@ -90,11 +102,9 @@ function TutorialsPage() {
       try {
         const res = await healthCheckFn();
         if (res.status === 'unstable' || res.status === 'critical') {
+          // Correção silenciosa: o auto-reparo acontece via loadData. Não assustamos
+          // o cliente com avisos de "instabilidade" — no máximo a equipe vê no log.
           console.warn("[Shadow-Ops] Inconsistência de schema detectada via Health Check.");
-          toast.info("Calibrando conexão tática...", {
-            description: "O sistema detectou uma instabilidade de sincronização e está auto-corrigindo.",
-            duration: 5000
-          });
         }
       } catch (e) {
         // Silencioso em caso de erro de rede no check
@@ -221,7 +231,7 @@ function TutorialsPage() {
         </div>
         <main className="flex-1 overflow-y-auto relative z-10">
           <SiteHeader />
-          <HealthWidget />
+          {isStaff && <HealthWidget />}
           <div className="container mx-auto px-4 py-8">
             <div className="mb-6"><BackToDashboard /></div>
             <div className="mb-10">
@@ -268,9 +278,9 @@ function TutorialsPage() {
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <h3 className="text-xl font-bold text-foreground font-mono uppercase tracking-widest">Aguardando Sincronização</h3>
+                  <h3 className="text-xl font-bold text-foreground font-mono uppercase tracking-widest">Não conseguimos carregar</h3>
                   <p className="text-muted-foreground max-w-sm mx-auto text-sm leading-relaxed">
-                    O sistema está pronto, mas o cache do banco de dados ainda não reconheceu a tabela. Clique abaixo para forçar a sincronização tática do Centro de Treinamento.
+                    Deu uma falha ao buscar os tutoriais. Toque no botão abaixo para tentar de novo — costuma resolver na hora.
                   </p>
                 </div>
                 <div className="flex flex-col gap-3 items-center">
@@ -289,7 +299,7 @@ function TutorialsPage() {
                     }}
                     className="font-mono text-xs uppercase bg-primary hover:bg-primary/90 text-primary-foreground px-8"
                   >
-                    <RefreshCw className="h-4 w-4 mr-2 animate-spin-slow" /> Sincronizar Agora
+                    <RefreshCw className="h-4 w-4 mr-2 animate-spin-slow" /> Tentar de novo
                   </Button>
                   <Button 
                     variant="outline" 
@@ -328,7 +338,9 @@ function TutorialsPage() {
               </div>
             )}
 
-            {/* Sync Status Panel */}
+            {/* Painel de operações (diagnóstico de banco, status de sync, simular
+                falha). Só a equipe vê — o cliente não precisa de jargão de infra. */}
+            {isStaff && (
             <div className="mb-8">
             {/* Diagnostic and Sync Controls */}
             <div className="mb-8 flex flex-wrap gap-3">
@@ -608,6 +620,7 @@ function TutorialsPage() {
                 )}
               </AnimatePresence>
             </div>
+            )}
 
             {/* Filter Bar */}
             <div className="mb-8 flex flex-col md:flex-row gap-4 items-center justify-between">
