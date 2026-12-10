@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { Clock, Copy, LifeBuoy, Sparkles, Activity, Server, Ticket, ShieldCheck, Download, KeyRound, PackageOpen, Inbox, ExternalLink, Eye, EyeOff, Video, RefreshCw, Users, Store, Gift, ArrowRight, ChevronDown, Trash2, AlertTriangle } from 'lucide-react'
+import { Clock, Copy, LifeBuoy, Sparkles, Activity, Server, Ticket, Download, KeyRound, PackageOpen, Inbox, ExternalLink, Eye, EyeOff, Video, RefreshCw, Users, Store, Gift, ArrowRight, ChevronDown, Trash2, AlertTriangle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ReferralsWidget } from "@/components/ReferralsWidget";
 import { HelpCenterWidget } from "@/components/HelpCenterWidget";
@@ -478,9 +478,7 @@ function DashboardPage() {
                 ) : null
               })()}
               {showTrialCard && trialParam === 'true' && (
-                <div className="mb-4">
-                  <TrialActivationCard key={user?.id} onDone={handleTrialActivated} onRefresh={() => void refetchLicenses()} />
-                </div>
+                <TrialActivationCard key={user?.id} onDone={handleTrialActivated} onRefresh={() => void refetchLicenses()} />
               )}
 
               <section className="enterprise-surface relative overflow-hidden border-primary/20 p-5 shadow-[0_22px_70px_-48px_var(--primary)] md:p-6">
@@ -592,16 +590,16 @@ function DashboardPage() {
               <ExpiryAlertBanner licenses={licenses} serverNow={serverNow} />
 
               {(licenses as any)?._schemaError === "public.tutorials" && (
-                <Card className="border-red-500/30 bg-red-500/5 backdrop-blur-sm border-2 animate-pulse mb-4">
+                <Card className="border-amber-500/30 bg-amber-500/5 backdrop-blur-sm border-2">
                   <CardContent className="p-4 flex items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
-                      <div className="bg-red-500/20 p-2 rounded-full">
-                        <ShieldCheck className="h-5 w-5 text-red-500" />
+                      <div className="bg-amber-500/20 p-2 rounded-full">
+                        <AlertTriangle className="h-5 w-5 text-amber-500" />
                       </div>
                       <div>
-                        <h4 className="font-mono text-xs font-bold text-red-500 uppercase">Falha Crítica de Sincronização</h4>
-                        <p className="text-[10px] text-muted-foreground font-mono">
-                          Tabela 'public.tutorials' não encontrada no cache do schema. Isso pode afetar o Hub de Vídeos.
+                        <h4 className="text-xs font-bold text-amber-600 dark:text-amber-400">Alguns conteúdos podem demorar</h4>
+                        <p className="text-[11px] text-muted-foreground">
+                          O Hub de Vídeos pode não carregar agora. Já estamos cientes — se continuar, toque ao lado pra avisar o suporte.
                         </p>
                       </div>
                     </div>
