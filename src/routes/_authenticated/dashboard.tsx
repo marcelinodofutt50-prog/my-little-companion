@@ -158,7 +158,9 @@ function DashboardPage() {
     queryKey: ['licenses', user?.id],
     queryFn: async () => {
       try {
-        await reconcileOrders()
+        // Reconciliação NÃO fica no caminho crítico: as licenças aparecem na hora.
+        // O reconcile roda uma vez, em separado (efeito abaixo), e só então dá
+        // refetch. Antes ele bloqueava a lista em todo foco de janela e a cada 60s.
         const result = await fetchMyLicenses()
         return result ?? []
       } catch (err: any) {
@@ -213,6 +215,18 @@ function DashboardPage() {
       .subscribe()
     return () => { void supabase.removeChannel(channel) }
   }, [user?.id, refetchLicenses])
+
+  // Reconciliação de pedidos pagos: roda UMA vez por carga, fora do caminho
+  // crítico da lista. Se converter um pedido recém-pago em licença, atualiza a
+  // lista logo em seguida. Não bloqueia o primeiro render do dashboard.
+  const reconciledRef = useRef(false)
+  useEffect(() => {
+    if (!user?.id || reconciledRef.current) return
+    reconciledRef.current = true
+    reconcileOrders()
+      .then(() => { void refetchLicenses() })
+      .catch(() => { /* pagamento é opcional/externo; nunca trava o dashboard */ })
+  }, [user?.id, reconcileOrders, refetchLicenses])
 
 
 
