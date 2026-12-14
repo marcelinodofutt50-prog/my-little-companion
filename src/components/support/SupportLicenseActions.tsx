@@ -12,6 +12,7 @@ import {
   Upload,
   FileCheck2,
   X,
+  CalendarClock,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -49,6 +50,7 @@ import { cn } from "@/lib/utils";
 import { adminReplaceUserTrial, adminCreateLicenseForClient, adminHealUserLogins } from "@/lib/admin.functions";
 import { adminAttachReceiptForUser } from "@/lib/purchase-evidence.functions";
 import { adminSetGangstarAccess, adminGetGangstarAccess } from "@/lib/gangstar.functions";
+import { staffListRenewableLicenses, staffRenewClientServer } from "@/lib/support-server-renewal.functions";
 import { useStepUpMfa } from "@/components/StepUpMfaDialog";
 import { Gamepad2 } from "lucide-react";
 
@@ -65,6 +67,18 @@ const PLANS = [
   { slug: "login-30d", label: "Mensal", hint: "30 dias" },
   { slug: "login-lifetime", label: "Vitalício", hint: "permanente" },
 ] as const;
+
+const PLAN_LABELS: Record<string, string> = {
+  "login-7d": "Semanal",
+  "login-30d": "Mensal",
+  "login-lifetime": "Vitalício",
+  "server-monthly": "Servidor mensal",
+  "server-monthly-legacy": "Servidor (cliente antigo)",
+  "server-managed-monthly": "Gestão mensal",
+};
+function licenseLabel(l: { plan_slug?: string | null }): string {
+  return (l.plan_slug && PLAN_LABELS[l.plan_slug]) || l.plan_slug || "Licença";
+}
 
 const MAX_RECEIPT_BYTES = 5 * 1024 * 1024;
 
@@ -98,8 +112,15 @@ export function SupportLicenseActions({
   const attachReceipt = useServerFn(adminAttachReceiptForUser);
   const setGangstar = useServerFn(adminSetGangstarAccess);
   const getGangstar = useServerFn(adminGetGangstarAccess);
+  const listRenewable = useServerFn(staffListRenewableLicenses);
+  const renewServer = useServerFn(staffRenewClientServer);
 
   const { runWithStepUp, dialog: stepUpDialog } = useStepUpMfa();
+
+  const [renewOpen, setRenewOpen] = useState(false);
+  const [renewLoading, setRenewLoading] = useState(false);
+  const [renewList, setRenewList] = useState<any[]>([]);
+  const [renewBusyId, setRenewBusyId] = useState<string | null>(null);
 
   const [gangstar, setGangstarState] = useState<boolean | null>(null);
   const [gangstarBusy, setGangstarBusy] = useState(false);
@@ -156,6 +177,36 @@ export function SupportLicenseActions({
       toast.error(e?.message ?? "Não foi possível alterar o acesso Gangstar.");
     } finally {
       setGangstarBusy(false);
+    }
+  };
+
+  const openRenew = () => {
+    setRenewOpen(true);
+    setRenewLoading(true);
+    setRenewList([]);
+    listRenewable({ data: { userId } })
+      .then((r: any) => setRenewList(r?.licenses ?? []))
+      .catch((e: any) => toast.error(e?.message ?? "Não foi possível carregar as licenças."))
+      .finally(() => setRenewLoading(false));
+  };
+
+  const doRenewServer = async (licenseId: string) => {
+    setRenewBusyId(licenseId);
+    try {
+      const r: any = await runWithStepUp(() =>
+        renewServer({ data: { userId, licenseId, postToThreadId: threadId } }),
+      );
+      toast.success(r?.message ?? "Mensalidade do servidor renovada.");
+      setRenewList((prev) =>
+        prev.map((l) =>
+          l.id === licenseId ? { ...l, server_paid_until: r?.expires_at ?? l.server_paid_until, revoked: false } : l,
+        ),
+      );
+      onDone?.();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Não foi possível renovar o servidor.");
+    } finally {
+      setRenewBusyId(null);
     }
   };
 
@@ -249,6 +300,9 @@ export function SupportLicenseActions({
             <DropdownMenuItem onSelect={() => void doHeal()}>
               <Stethoscope className="mr-2 h-4 w-4" /> Reparar acesso
             </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => { setTimeout(() => openRenew(), 0); }}>
+              <CalendarClock className="mr-2 h-4 w-4" /> Renovar servidor (dia 20)
+            </DropdownMenuItem>
             <DropdownMenuItem disabled={gangstar === null || gangstarBusy} onSelect={() => void doToggleGangstar()}>
               <Gamepad2 className="mr-2 h-4 w-4" />
               {gangstar === null ? "Acesso Gangstar…" : gangstar ? "Remover acesso Gangstar" : "Liberar acesso Gangstar"}
@@ -291,6 +345,57 @@ export function SupportLicenseActions({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Renovar mensalidade do servidor — lista as licenças do cliente e renova até o dia 20 */}
+      <Dialog open={renewOpen} onOpenChange={(o) => { if (renewBusyId === null) setRenewOpen(o); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Renovar mensalidade do servidor</DialogTitle>
+            <DialogDescription>
+              Adianta a mensalidade de <strong>{email ?? "este cliente"}</strong> até o próximo dia 20 e
+              destrava o acesso no BTmob na hora. Use quando o cliente já pagou a mensalidade do servidor.
+            </DialogDescription>
+          </DialogHeader>
+
+          {renewLoading ? (
+            <div className="flex items-center justify-center py-8 text-muted-foreground">
+              <Loader2 className="h-5 w-5 animate-spin" />
+            </div>
+          ) : renewList.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">
+              Este cliente não tem licença de servidor para renovar.
+            </p>
+          ) : (
+            <div className="grid gap-2">
+              {renewList.map((l) => (
+                <div key={l.id} className="flex items-center gap-3 rounded-lg border border-border p-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-foreground">{licenseLabel(l)}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {l.yaarsa_email || "sem login"}
+                      {l.server_paid_until
+                        ? ` · servidor até ${new Date(l.server_paid_until).toLocaleDateString("pt-BR")}`
+                        : " · sem data de servidor"}
+                      {l.revoked ? " · revogada" : ""}
+                      {l.suspended ? " · pausada" : ""}
+                    </p>
+                  </div>
+                  <Button size="sm" onClick={() => void doRenewServer(l.id)} disabled={renewBusyId !== null}>
+                    {renewBusyId === l.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarClock className="h-4 w-4" />}
+                    Renovar
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRenewOpen(false)} disabled={renewBusyId !== null}>
+              Fechar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Adicionar licença — com anexo do comprovante na hora */}
       <Dialog
