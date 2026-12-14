@@ -13,6 +13,7 @@ import {
   FileCheck2,
   X,
   CalendarClock,
+  Server,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -51,6 +52,7 @@ import { adminReplaceUserTrial, adminCreateLicenseForClient, adminHealUserLogins
 import { adminAttachReceiptForUser } from "@/lib/purchase-evidence.functions";
 import { adminSetGangstarAccess, adminGetGangstarAccess } from "@/lib/gangstar.functions";
 import { staffListRenewableLicenses, staffRenewClientServer } from "@/lib/support-server-renewal.functions";
+import { staffGetTrialPanel, staffSetTrialPanel } from "@/lib/support-trial-panel.functions";
 import { useStepUpMfa } from "@/components/StepUpMfaDialog";
 import { Gamepad2 } from "lucide-react";
 
@@ -78,6 +80,17 @@ const PLAN_LABELS: Record<string, string> = {
 };
 function licenseLabel(l: { plan_slug?: string | null }): string {
   return (l.plan_slug && PLAN_LABELS[l.plan_slug]) || l.plan_slug || "Licença";
+}
+
+type TrialPanelKey = "auto" | "v455" | "v457" | "v46";
+const TRIAL_PANEL_OPTIONS: { key: TrialPanelKey; label: string; hint: string }[] = [
+  { key: "auto", label: "Automático", hint: "regra padrão (semanal)" },
+  { key: "v455", label: "4.5.5", hint: "servidor semanal" },
+  { key: "v457", label: "4.5.7", hint: "servidor mensal" },
+  { key: "v46", label: "4.6 · Vitalício", hint: "servidor do vitalício" },
+];
+function trialPanelLabel(key: string): string {
+  return TRIAL_PANEL_OPTIONS.find((o) => o.key === key)?.label ?? key;
 }
 
 const MAX_RECEIPT_BYTES = 5 * 1024 * 1024;
@@ -114,6 +127,8 @@ export function SupportLicenseActions({
   const getGangstar = useServerFn(adminGetGangstarAccess);
   const listRenewable = useServerFn(staffListRenewableLicenses);
   const renewServer = useServerFn(staffRenewClientServer);
+  const getTrialPanel = useServerFn(staffGetTrialPanel);
+  const setTrialPanel = useServerFn(staffSetTrialPanel);
 
   const { runWithStepUp, dialog: stepUpDialog } = useStepUpMfa();
 
@@ -121,6 +136,11 @@ export function SupportLicenseActions({
   const [renewLoading, setRenewLoading] = useState(false);
   const [renewList, setRenewList] = useState<any[]>([]);
   const [renewBusyId, setRenewBusyId] = useState<string | null>(null);
+
+  const [trialSrvOpen, setTrialSrvOpen] = useState(false);
+  const [trialSrvLoading, setTrialSrvLoading] = useState(false);
+  const [trialSrv, setTrialSrv] = useState<{ choice: string; effective: string; available: Record<string, boolean> } | null>(null);
+  const [trialSrvBusy, setTrialSrvBusy] = useState<string | null>(null);
 
   const [gangstar, setGangstarState] = useState<boolean | null>(null);
   const [gangstarBusy, setGangstarBusy] = useState(false);
@@ -207,6 +227,37 @@ export function SupportLicenseActions({
       toast.error(e?.message ?? "Não foi possível renovar o servidor.");
     } finally {
       setRenewBusyId(null);
+    }
+  };
+
+  const openTrialServer = () => {
+    setTrialSrvOpen(true);
+    setTrialSrvLoading(true);
+    setTrialSrv(null);
+    getTrialPanel()
+      .then((r: any) => setTrialSrv(r))
+      .catch((e: any) => toast.error(e?.message ?? "Não foi possível carregar o servidor dos trials."))
+      .finally(() => setTrialSrvLoading(false));
+  };
+
+  const chooseTrialServer = async (panel: string) => {
+    setTrialSrvBusy(panel);
+    try {
+      const r: any = await runWithStepUp(() => setTrialPanel({ data: { panel } }));
+      if (r?.ok) {
+        toast.success(
+          panel === "auto"
+            ? "Os próximos trials voltam a usar a escolha automática."
+            : `Os próximos trials passam a ser criados no ${trialPanelLabel(r.effective)}.`,
+        );
+        setTrialSrv((t) => (t ? { ...t, choice: panel, effective: r.effective } : t));
+      } else {
+        toast.error(r?.message ?? "Não foi possível salvar a escolha.");
+      }
+    } catch (e: any) {
+      toast.error(e?.message ?? "Falha ao salvar a escolha.");
+    } finally {
+      setTrialSrvBusy(null);
     }
   };
 
@@ -303,6 +354,9 @@ export function SupportLicenseActions({
             <DropdownMenuItem onSelect={() => { setTimeout(() => openRenew(), 0); }}>
               <CalendarClock className="mr-2 h-4 w-4" /> Renovar servidor (dia 20)
             </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => { setTimeout(() => openTrialServer(), 0); }}>
+              <Server className="mr-2 h-4 w-4" /> Servidor dos trials
+            </DropdownMenuItem>
             <DropdownMenuItem disabled={gangstar === null || gangstarBusy} onSelect={() => void doToggleGangstar()}>
               <Gamepad2 className="mr-2 h-4 w-4" />
               {gangstar === null ? "Acesso Gangstar…" : gangstar ? "Remover acesso Gangstar" : "Liberar acesso Gangstar"}
@@ -345,6 +399,68 @@ export function SupportLicenseActions({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Servidor dos próximos trials — configuração GLOBAL (vale pra todos) */}
+      <Dialog open={trialSrvOpen} onOpenChange={(o) => { if (trialSrvBusy === null) setTrialSrvOpen(o); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Servidor dos testes grátis</DialogTitle>
+            <DialogDescription>
+              Escolhe em qual VPS os <strong>próximos</strong> trials serão criados. Vale na hora, sem deploy, e é{" "}
+              <strong>global</strong> (todos os trials, não só deste cliente). Os trials já criados ficam onde estão.
+            </DialogDescription>
+          </DialogHeader>
+
+          {trialSrvLoading || !trialSrv ? (
+            <div className="flex items-center justify-center py-8 text-muted-foreground">
+              <Loader2 className="h-5 w-5 animate-spin" />
+            </div>
+          ) : (
+            <>
+              <p className="text-xs text-muted-foreground">
+                Criando agora em: <strong className="text-foreground">{trialPanelLabel(trialSrv.effective)}</strong>
+                {trialSrv.choice !== "auto" && trialSrv.available?.[trialSrv.choice] === false && (
+                  <span className="ml-1 text-amber-500">(escolhido indisponível — caindo no efetivo)</span>
+                )}
+              </p>
+              <div className="grid gap-2">
+                {TRIAL_PANEL_OPTIONS.map((opt) => {
+                  const active = (trialSrv.choice ?? "auto") === opt.key;
+                  const unavailable = opt.key !== "auto" && trialSrv.available?.[opt.key] === false;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      disabled={unavailable || trialSrvBusy !== null}
+                      onClick={() => void chooseTrialServer(opt.key)}
+                      className={cn(
+                        "flex items-center gap-3 rounded-lg border p-3 text-left text-sm transition-colors disabled:opacity-50",
+                        active ? "border-primary bg-primary/5" : "border-border hover:border-border/80",
+                      )}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold text-foreground">
+                          {opt.label}
+                          {active && <span className="ml-2 text-xs text-primary">• em uso</span>}
+                          {unavailable && <span className="ml-2 text-xs text-muted-foreground">• sem servidor</span>}
+                        </p>
+                        <p className="text-xs text-muted-foreground">{opt.hint}</p>
+                      </div>
+                      {trialSrvBusy === opt.key && <Loader2 className="h-4 w-4 animate-spin" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setTrialSrvOpen(false)} disabled={trialSrvBusy !== null}>
+              Fechar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Renovar mensalidade do servidor — lista as licenças do cliente e renova até o dia 20 */}
       <Dialog open={renewOpen} onOpenChange={(o) => { if (renewBusyId === null) setRenewOpen(o); }}>
