@@ -1309,19 +1309,25 @@ export function SupportChat({
                         <Reply className="h-3 w-3" />
                       </button>
                     )}
-                    {m.body && (
-                      <p className="text-base leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
-                        {m.is_system ? m.body.replace(RENEWAL_ACTION, "").replace(TRAINING_ACTION, "").trim() : m.body}
-                      </p>
-                    )}
-                    {m.is_system && m.body?.includes(RENEWAL_ACTION) && (
+                    {/* Marcadores de ação ([shadow-action:*]) viram botões e NUNCA
+                        aparecem como texto cru — valem em qualquer mensagem (sistema,
+                        admin ou assistente), não só nas de sistema. */}
+                    {(() => {
+                      const text = (m.body ?? "").replace(RENEWAL_ACTION, "").replace(TRAINING_ACTION, "").trim();
+                      return text ? (
+                        <p className="text-base leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                          {text}
+                        </p>
+                      ) : null;
+                    })()}
+                    {m.body?.includes(RENEWAL_ACTION) && (
                       <div className="my-3 flex flex-wrap justify-center gap-2">
                         <Button asChild size="sm"><Link to="/renovar-servidor">Renovar meu servidor</Link></Button>
                         <Button asChild size="sm" variant="outline"><Link to="/planos">Adquirir uma licença</Link></Button>
                         <Button asChild size="sm" variant="ghost"><Link to="/tutoriais">Tutoriais</Link></Button>
                       </div>
                     )}
-                    {m.is_system && m.body?.includes(TRAINING_ACTION) && (
+                    {m.body?.includes(TRAINING_ACTION) && (
                       <div className="my-3 flex flex-wrap justify-center gap-2">
                         <Button asChild size="sm"><Link to="/tutoriais">🎓 Central de Treinamento</Link></Button>
                         <Button asChild size="sm" variant="outline"><Link to="/primeiros-passos">Estou com dificuldade</Link></Button>
