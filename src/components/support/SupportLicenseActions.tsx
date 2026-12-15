@@ -586,7 +586,7 @@ export function SupportLicenseActions({
           if (!o) resetLicense();
         }}
       >
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md max-h-[88vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Adicionar licença</DialogTitle>
             <DialogDescription>
@@ -653,18 +653,20 @@ export function SupportLicenseActions({
 
           <div>
             <Label className="text-xs text-muted-foreground">Plano</Label>
-            <RadioGroup value={plan} onValueChange={setPlan} className="mt-2 grid gap-2">
+            <RadioGroup value={plan} onValueChange={setPlan} className="mt-2 grid grid-cols-3 gap-2">
               {PLANS.map((p) => (
                 <label
                   key={p.slug}
                   className={cn(
-                    "flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm transition-colors",
-                    plan === p.slug ? "border-primary bg-primary/5" : "border-border hover:border-border/80",
+                    "flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border px-2 py-3 text-center transition-all",
+                    plan === p.slug
+                      ? "border-primary bg-primary/10 ring-1 ring-primary/40"
+                      : "border-border hover:border-primary/40 hover:bg-muted/40",
                   )}
                 >
-                  <RadioGroupItem value={p.slug} />
-                  <span className="font-semibold text-foreground">{p.label}</span>
-                  <span className="ml-auto text-xs text-muted-foreground">{p.hint}</span>
+                  <RadioGroupItem value={p.slug} className="sr-only" />
+                  <span className="text-sm font-semibold text-foreground">{p.label}</span>
+                  <span className="text-[11px] text-muted-foreground">{p.hint}</span>
                 </label>
               ))}
             </RadioGroup>
@@ -672,27 +674,31 @@ export function SupportLicenseActions({
 
           <div>
             <Label className="text-xs text-muted-foreground">Servidor</Label>
-            <RadioGroup value={createPanel} onValueChange={setCreatePanel} className="mt-2 grid gap-2">
+            <RadioGroup value={createPanel} onValueChange={setCreatePanel} className="mt-2 grid grid-cols-2 gap-2">
               {TRIAL_PANEL_OPTIONS.map((opt) => (
                 <label
                   key={opt.key}
                   className={cn(
-                    "flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm transition-colors",
-                    createPanel === opt.key ? "border-primary bg-primary/5" : "border-border hover:border-border/80",
+                    "flex cursor-pointer flex-col gap-0.5 rounded-xl border px-3 py-2.5 transition-all",
+                    createPanel === opt.key
+                      ? "border-primary bg-primary/10 ring-1 ring-primary/40"
+                      : "border-border hover:border-primary/40 hover:bg-muted/40",
                   )}
                 >
-                  <RadioGroupItem value={opt.key} />
-                  <span className="font-semibold text-foreground">{opt.label}</span>
-                  {opt.key !== "auto" && maint[opt.key] && (
-                    <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400">
-                      em manutenção
-                    </span>
-                  )}
-                  <span className="ml-auto text-xs text-muted-foreground">{opt.hint}</span>
+                  <RadioGroupItem value={opt.key} className="sr-only" />
+                  <span className="flex items-center gap-1.5">
+                    <span className="text-sm font-semibold text-foreground">{opt.label}</span>
+                    {opt.key !== "auto" && maint[opt.key] && (
+                      <span className="rounded bg-amber-500/15 px-1 py-0.5 text-[9px] font-semibold uppercase leading-none text-amber-600 dark:text-amber-400">
+                        manut.
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">{opt.hint}</span>
                 </label>
               ))}
             </RadioGroup>
-            <p className="mt-1.5 text-[11px] text-muted-foreground">
+            <p className="mt-2 text-[11px] text-muted-foreground">
               Onde criar o login. Ex.: emitir um 7 dias no servidor que está online.
             </p>
           </div>
