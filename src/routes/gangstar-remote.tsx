@@ -4,12 +4,12 @@ import { motion } from "framer-motion";
 import {
   Radio, ShieldCheck, Cpu, Fingerprint, SatelliteDish,
   Terminal, Zap, ArrowRight, CheckCircle2, Lock, Headset,
-  Crown, BadgeCheck, Clock, CreditCard, XCircle, Plus, PlayCircle, AlertTriangle, Ticket, Send,
+  Crown, BadgeCheck, Clock, CreditCard, XCircle, Plus, PlayCircle, AlertTriangle, Ticket, Send, ExternalLink,
 } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { LiteYouTube } from "@/components/LiteYouTube";
 import { Button } from "@/components/ui/button";
-import { GANGSTAR_TELEGRAM_BOT_URL } from "@/lib/shadow-links";
+import { GANGSTAR_TELEGRAM_BOT_URL, GANGSTAR_PANEL_URL } from "@/lib/shadow-links";
 import { Card } from "@/components/ui/card";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -210,6 +210,11 @@ function GangstarRemotePage() {
                 <a href="#como-funciona">
                   <Button size="lg" variant="outline" className="h-12 rounded-xl border-border/50 px-6 text-sm font-semibold">
                     Como funciona
+                  </Button>
+                </a>
+                <a href={GANGSTAR_PANEL_URL} target="_blank" rel="noopener noreferrer">
+                  <Button size="lg" variant="ghost" className="h-12 rounded-xl px-6 text-sm font-semibold" style={{ color: EMBER }}>
+                    <Terminal className="mr-1.5 h-4 w-4" /> Abrir painel web <ExternalLink className="ml-1.5 h-3.5 w-3.5 opacity-70" />
                   </Button>
                 </a>
               </div>
