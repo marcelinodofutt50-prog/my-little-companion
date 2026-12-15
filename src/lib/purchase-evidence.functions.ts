@@ -289,6 +289,77 @@ export const searchPurchaseEvidence = createServerFn({ method:'POST' })
     return { rows:enriched,total:count ?? 0 };
   });
 
+/**
+ * Lista os comprovantes (purchase_evidence) de UM cliente, para a aba
+ * "Comprovantes" da ficha. Inclui tanto os anexados direto pela equipe
+ * (adminAttachReceiptForUser) quanto os vindos de mensagens de suporte.
+ * assertStaff: a equipe que anexa precisa conseguir conferir na ficha.
+ * O arquivo em si só abre pelo getPurchaseEvidenceDownload (que audita).
+ */
+export const adminListReceiptsForUser = createServerFn({ method:'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v:unknown) => z.object({ userId: z.string().uuid() }).parse(v))
+  .handler(async ({ data, context }) => {
+    const { assertStaff } = await import('@/lib/admin-helpers.server');
+    await assertStaff(context);
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const { data:rows } = await (supabaseAdmin as any)
+      .from('purchase_evidence')
+      .select('id,source,payer_name,filename,amount,currency,payment_status,storage_path,source_message_id,created_at')
+      .eq('user_id', data.userId)
+      .order('created_at', { ascending:false })
+      .limit(50);
+    return {
+      rows: (rows ?? []).map((r:any) => ({
+        id: r.id,
+        source: r.source,
+        payer_name: r.payer_name,
+        filename: r.filename,
+        amount: r.amount,
+        currency: r.currency,
+        payment_status: r.payment_status,
+        created_at: r.created_at,
+        has_file: !!r.storage_path || (r.source === 'support' && !!r.source_message_id),
+      })),
+    };
+  });
+
+/**
+ * Abre um comprovante do cliente a partir da ficha (aba Comprovantes).
+ * assertStaff + confere que o comprovante é DESTE cliente. Espelha a resolução
+ * de caminho do getPurchaseEvidenceDownload (inclusive a validação do anexo de
+ * suporte) e registra a consulta. Existe porque o download padrão é RLS
+ * admin/dono, e a equipe que anexa precisa conseguir abrir pra conferir.
+ */
+export const adminGetReceiptForUserDownload = createServerFn({ method:'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v:unknown) => z.object({ userId:z.string().uuid(), id:z.string().uuid(), inline:z.boolean().optional() }).parse(v))
+  .handler(async ({ data, context }) => {
+    const { assertStaff } = await import('@/lib/admin-helpers.server');
+    await assertStaff(context);
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const db = supabaseAdmin as any;
+    const { data:row } = await db.from('purchase_evidence').select('*').eq('id',data.id).eq('user_id',data.userId).maybeSingle();
+    if (!row) throw new Error('Comprovante não encontrado para este cliente.');
+    let path = row.storage_path;
+    let bucket = row.storage_bucket;
+    if (row.source === 'support' && row.source_message_id) {
+      const { data:message } = await db.from('support_messages').select('attachment_url,thread_id,sender_id').eq('id',row.source_message_id).maybeSingle();
+      const { extractSupportMediaPath } = await import('./support-media');
+      path = extractSupportMediaPath(message?.attachment_url);
+      bucket = 'support-media';
+      const raw = path?.replace(/^s2\//,'');
+      if (!message || message.sender_id !== row.user_id || !raw?.startsWith(`${row.user_id}/${message.thread_id}/`) || raw.includes('..')) throw new Error('Anexo não pode ser vinculado com segurança.');
+    }
+    if (!path || !['support-media','payment-receipts'].includes(bucket ?? '')) throw new Error('Este comprovante não tem arquivo.');
+    const { createDownload } = await import('./storage-gateway.server');
+    const url = await createDownload(bucket ?? 'payment-receipts', path, 60, { download: !data.inline });
+    const ext = (path ?? '').toLowerCase().split('.').pop() ?? '';
+    const mime = row.mime_type ?? (ext === 'png' ? 'image/png' : ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : ext === 'pdf' ? 'application/pdf' : null);
+    await db.from('audit_logs').insert({ user_id:context.userId, system:'purchase_evidence', event:data.inline ? 'preview' : 'download', metadata:{ evidence_id:row.id, via:'ficha' } }).then(()=>{},()=>{});
+    return { url, mime };
+  });
+
 export const getPurchaseEvidenceDownload = createServerFn({ method:'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((v:unknown) => z.object({ id:z.string().uuid(), inline:z.boolean().optional() }).parse(v))

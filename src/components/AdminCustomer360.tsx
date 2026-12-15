@@ -40,6 +40,7 @@ import { staffListLicenseAudit } from "@/lib/license-audit.functions";
 import { toast } from "sonner";
 import { CustomerImportantMedia } from "@/components/admin/CustomerImportantMedia";
 import { CustomerPurchaseRecords } from "@/components/admin/CustomerPurchaseRecords";
+import { CustomerReceipts } from "@/components/admin/CustomerReceipts";
 import { LicensePinReveal } from "@/components/admin/LicensePinReveal";
 import { LicensePasswordSyncDialog } from "@/components/admin/LicensePasswordSyncDialog";
 
@@ -518,11 +519,12 @@ export function AdminCustomer360({
             )}
 
             <Tabs defaultValue="resumo">
-              <TabsList className="grid w-full grid-cols-5">
+              <TabsList className="grid w-full grid-cols-6">
                 <TabsTrigger value="resumo" className="text-[11px]">Resumo</TabsTrigger>
                 <TabsTrigger value="licencas" className="text-[11px]">Licenças</TabsTrigger>
                 <TabsTrigger value="financeiro" className="text-[11px]">Financeiro</TabsTrigger>
                 <TabsTrigger value="suporte" className="text-[11px]">Suporte</TabsTrigger>
+                <TabsTrigger value="comprovantes" className="text-[11px]">Comprovantes</TabsTrigger>
                 <TabsTrigger value="registro" className="text-[11px]">Registro</TabsTrigger>
               </TabsList>
 
@@ -822,6 +824,9 @@ export function AdminCustomer360({
                     {data.loyalty?.last_action_at ? ` · última ação ${d(data.loyalty.last_action_at)}` : ""}
                   </div>
                 </Section>
+              </TabsContent>
+            <TabsContent value="comprovantes" className="mt-4">
+                {userId && <CustomerReceipts userId={userId} />}
               </TabsContent>
             <TabsContent value="registro" className="mt-4">
                 {userId && <CustomerPurchaseRecords userId={userId} />}
