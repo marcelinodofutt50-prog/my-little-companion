@@ -19,8 +19,11 @@ const SERVER_ENV: EnvSpec[] = [
   { name: "SUPABASE_URL", required: true, description: "Supabase project URL (server)" },
   { name: "SUPABASE_PUBLISHABLE_KEY", required: true, description: "Supabase publishable key (server)" },
   { name: "SUPABASE_SERVICE_ROLE_KEY", required: true, description: "Supabase service role key (server-only, used by admin client, referrals, webhooks)" },
-  { name: "STRIPE_SANDBOX_API_KEY", required: true, description: "Chave de conexão do provedor de pagamento (ambiente de teste)" },
-  { name: "PAYMENTS_SANDBOX_WEBHOOK_SECRET", required: true, description: "Segredo de assinatura do webhook de pagamentos (teste)" },
+  // Sandbox (teste) do provedor de cartão: NÃO são obrigatórias em produção —
+  // a loja roda no PIX/MercadoPago e, se usar cartão, no STRIPE_LIVE_*. Deixar
+  // como "required" só enchia o log de erro a cada cold start sem nada quebrar.
+  { name: "STRIPE_SANDBOX_API_KEY", required: false, description: "Chave do provedor de cartão (ambiente de teste) — opcional" },
+  { name: "PAYMENTS_SANDBOX_WEBHOOK_SECRET", required: false, description: "Segredo do webhook de pagamentos (teste) — opcional" },
   { name: "STRIPE_LIVE_API_KEY", required: false, description: "Chave de conexão do provedor de pagamento (produção)" },
   { name: "PAYMENTS_LIVE_WEBHOOK_SECRET", required: false, description: "Segredo de assinatura do webhook de pagamentos (produção)" },
   { name: "MERCADOPAGO_ACCESS_TOKEN", required: false, description: "Access token do Mercado Pago (checkout alternativo)" },
