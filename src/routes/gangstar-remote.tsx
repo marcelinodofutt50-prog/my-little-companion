@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import {
   Radio, ShieldCheck, Cpu, Fingerprint, SatelliteDish,
@@ -131,13 +131,10 @@ const VIDEOS = [
 ];
 
 function GangstarRemotePage() {
-  const [online, setOnline] = useState(true);
+  // Status fixo "ONLINE": não havia fonte real de status — só um setInterval que
+  // re-renderizava com o mesmo valor a cada 4s (removido, era timer à toa).
+  const online = true;
   const [checkout, setCheckout] = useState<RemotePlan | null>(null);
-  // Pulso de status apenas visual (hidrata após montar, sem tocar elegibilidade)
-  useEffect(() => {
-    const id = setInterval(() => setOnline((v) => v), 4000);
-    return () => clearInterval(id);
-  }, []);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
