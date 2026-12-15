@@ -901,7 +901,7 @@ export const adminReplaceUserTrial = createServerFn({ method: "POST" })
     await assertAdmin(context);
     await assertFreshMfa(context); // recriar trial = destrutivo: 2FA fresco
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { yaarsaCreateAccount, yaarsaRemoveAccount, generateCredentials, encrypt, resolveTrialPanel } = await import("./yaarsa.server");
+    const { yaarsaCreateAccount, yaarsaRemoveAccount, generateCredentials, encrypt, resolveTrialPanel, resolvePanelServerHost } = await import("./yaarsa.server");
 
     const { data: oldLic } = await supabaseAdmin
       .from("licenses").select("*")
@@ -938,6 +938,10 @@ export const adminReplaceUserTrial = createServerFn({ method: "POST" })
     if (yr.Fail && !panelSaysAlreadyExists(yr.Fail)) throw new Error(`Painel: ${yr.Fail}`);
 
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    // server_ip EXPLÍCITO: é o host do painel onde a conta vive (o IP que o
+    // cliente digita no BTmob). Sem isso, um trigger preenchia errado (chegou a
+    // gravar o IP do 4.5.7 numa conta do 4.6), e o BTmob dizia "licença não existe".
+    const serverIp = await resolvePanelServerHost(newPanel);
     const { data: newLic, error: insErr } = await supabaseAdmin.from("licenses").insert({
       user_id: data.userId,
       plan_slug: "trial",
@@ -947,6 +951,7 @@ export const adminReplaceUserTrial = createServerFn({ method: "POST" })
       expires_at: expiresAt.toISOString(),
       is_trial: true,
       panel: newPanel,
+      server_ip: serverIp,
     } as any).select("*").single();
     if (insErr || !newLic) throw new Error(insErr?.message || "Falha ao gravar licença");
 
