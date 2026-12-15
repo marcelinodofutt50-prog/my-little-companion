@@ -23,10 +23,44 @@ export const staffGetTrialPanel = createServerFn({ method: "GET" })
     const ok = (p: "v455" | "v457" | "v46") => hasPanelServer(p) || isPanelUsable(p);
     await refreshPanelOverrides(true);
     const choice = await getTrialPanelChoice(true);
+    const { getSetting } = await import("@/lib/app-settings.server");
+    const m = await getSetting<Record<string, boolean>>("panel_maintenance", true).catch(() => null);
     return {
       choice,
       effective: await resolveTrialPanel(),
       available: { v455: ok("v455"), v457: ok("v457"), v46: ok("v46") },
+      maintenance: { v455: !!m?.v455, v457: !!m?.v457, v46: !!m?.v46 },
+    };
+  });
+
+/** Quais servidores estão marcados como "em manutenção" (só informativo p/ equipe). */
+export const staffGetPanelMaintenance = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { assertStaff } = await import("@/lib/admin-helpers.server");
+    await assertStaff(context);
+    const { getSetting } = await import("@/lib/app-settings.server");
+    const m = await getSetting<Record<string, boolean>>("panel_maintenance", true).catch(() => null);
+    return { maintenance: { v455: !!m?.v455, v457: !!m?.v457, v46: !!m?.v46 } };
+  });
+
+/** Liga/desliga o aviso de manutenção de um servidor (admin/staff veem, cliente não). */
+export const staffSetPanelMaintenance = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z.object({ panel: z.enum(["v455", "v457", "v46"]), maintenance: z.boolean() }).parse(d),
+  )
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ data, context }) => {
+    const { assertStaff } = await import("@/lib/admin-helpers.server");
+    await assertStaff(context);
+    const { getSetting, setSetting, invalidateSetting } = await import("@/lib/app-settings.server");
+    const current = (await getSetting<Record<string, boolean>>("panel_maintenance", true).catch(() => null)) ?? {};
+    const next = { ...current, [data.panel]: data.maintenance };
+    await setSetting("panel_maintenance", next, context.userId);
+    invalidateSetting("panel_maintenance");
+    return {
+      ok: true as const,
+      maintenance: { v455: !!next.v455, v457: !!next.v457, v46: !!next.v46 },
     };
   });
 

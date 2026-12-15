@@ -52,7 +52,7 @@ import { adminReplaceUserTrial, adminCreateLicenseForClient, adminHealUserLogins
 import { adminAttachReceiptForUser } from "@/lib/purchase-evidence.functions";
 import { adminSetGangstarAccess, adminGetGangstarAccess } from "@/lib/gangstar.functions";
 import { staffListRenewableLicenses, staffRenewClientServer } from "@/lib/support-server-renewal.functions";
-import { staffGetTrialPanel, staffSetTrialPanel } from "@/lib/support-trial-panel.functions";
+import { staffGetTrialPanel, staffSetTrialPanel, staffGetPanelMaintenance, staffSetPanelMaintenance } from "@/lib/support-trial-panel.functions";
 import { useStepUpMfa } from "@/components/StepUpMfaDialog";
 import { Gamepad2 } from "lucide-react";
 
@@ -129,6 +129,8 @@ export function SupportLicenseActions({
   const renewServer = useServerFn(staffRenewClientServer);
   const getTrialPanel = useServerFn(staffGetTrialPanel);
   const setTrialPanel = useServerFn(staffSetTrialPanel);
+  const getMaintenance = useServerFn(staffGetPanelMaintenance);
+  const setMaintenance = useServerFn(staffSetPanelMaintenance);
 
   const { runWithStepUp, dialog: stepUpDialog } = useStepUpMfa();
 
@@ -139,8 +141,9 @@ export function SupportLicenseActions({
 
   const [trialSrvOpen, setTrialSrvOpen] = useState(false);
   const [trialSrvLoading, setTrialSrvLoading] = useState(false);
-  const [trialSrv, setTrialSrv] = useState<{ choice: string; effective: string; available: Record<string, boolean> } | null>(null);
+  const [trialSrv, setTrialSrv] = useState<{ choice: string; effective: string; available: Record<string, boolean>; maintenance: Record<string, boolean> } | null>(null);
   const [trialSrvBusy, setTrialSrvBusy] = useState<string | null>(null);
+  const [maintBusy, setMaintBusy] = useState<string | null>(null);
 
   const [gangstar, setGangstarState] = useState<boolean | null>(null);
   const [gangstarBusy, setGangstarBusy] = useState(false);
@@ -150,6 +153,10 @@ export function SupportLicenseActions({
   const [healBusy, setHealBusy] = useState(false);
   const [licOpen, setLicOpen] = useState(false);
   const [plan, setPlan] = useState<string>("login-30d");
+  // Servidor onde a licença nova será criada. "auto" = deixa o plano decidir.
+  const [createPanel, setCreatePanel] = useState<string>("auto");
+  // Servidores em manutenção (informativo p/ equipe), carregado ao abrir diálogos.
+  const [maint, setMaint] = useState<Record<string, boolean>>({});
   const [file, setFile] = useState<File | null>(null);
   const [courtesy, setCourtesy] = useState(false);
   const [licBusy, setLicBusy] = useState(false);
@@ -159,6 +166,7 @@ export function SupportLicenseActions({
     setFile(null);
     setCourtesy(false);
     setPlan("login-30d");
+    setCreatePanel("auto");
     if (fileRef.current) fileRef.current.value = "";
   };
 
@@ -235,9 +243,25 @@ export function SupportLicenseActions({
     setTrialSrvLoading(true);
     setTrialSrv(null);
     getTrialPanel()
-      .then((r: any) => setTrialSrv(r))
+      .then((r: any) => { setTrialSrv(r); if (r?.maintenance) setMaint(r.maintenance); })
       .catch((e: any) => toast.error(e?.message ?? "Não foi possível carregar o servidor dos trials."))
       .finally(() => setTrialSrvLoading(false));
+  };
+
+  const toggleMaintenance = async (panel: string, on: boolean) => {
+    setMaintBusy(panel);
+    try {
+      const r: any = await setMaintenance({ data: { panel, maintenance: on } });
+      if (r?.maintenance) {
+        setMaint(r.maintenance);
+        setTrialSrv((t) => (t ? { ...t, maintenance: r.maintenance } : t));
+      }
+      toast.success(on ? "Servidor marcado como em manutenção." : "Servidor marcado como ativo.");
+    } catch (e: any) {
+      toast.error(e?.message ?? "Não foi possível mudar o status do servidor.");
+    } finally {
+      setMaintBusy(null);
+    }
   };
 
   const chooseTrialServer = async (panel: string) => {
@@ -309,7 +333,12 @@ export function SupportLicenseActions({
       }
       // 2) Emite a licença e posta as credenciais na conversa.
       await runWithStepUp(() => createLicense({
-        data: { userEmail: email, planSlug: plan as any, postToThreadId: threadId },
+        data: {
+          userEmail: email,
+          planSlug: plan as any,
+          postToThreadId: threadId,
+          ...(createPanel !== "auto" ? { panel: createPanel as any } : {}),
+        },
       }));
       toast.success(
         file ? "Comprovante anexado e licença emitida na conversa." : "Licença emitida — credenciais enviadas na conversa.",
@@ -344,6 +373,7 @@ export function SupportLicenseActions({
                 // deixa o menu fechar antes de abrir o diálogo (evita o
                 // diálogo fechar na hora por corrida de foco do Radix)
                 setTimeout(() => setLicOpen(true), 0);
+                getMaintenance().then((r: any) => { if (r?.maintenance) setMaint(r.maintenance); }).catch(() => {});
               }}
             >
               <Plus className="mr-2 h-4 w-4" /> Adicionar licença
@@ -427,30 +457,65 @@ export function SupportLicenseActions({
                 {TRIAL_PANEL_OPTIONS.map((opt) => {
                   const active = (trialSrv.choice ?? "auto") === opt.key;
                   const unavailable = opt.key !== "auto" && trialSrv.available?.[opt.key] === false;
+                  const inMaint = opt.key !== "auto" && !!trialSrv.maintenance?.[opt.key];
                   return (
-                    <button
+                    <div
                       key={opt.key}
-                      type="button"
-                      disabled={unavailable || trialSrvBusy !== null}
-                      onClick={() => void chooseTrialServer(opt.key)}
                       className={cn(
-                        "flex items-center gap-3 rounded-lg border p-3 text-left text-sm transition-colors disabled:opacity-50",
-                        active ? "border-primary bg-primary/5" : "border-border hover:border-border/80",
+                        "flex items-center gap-2 rounded-lg border p-2 pl-3 text-sm transition-colors",
+                        active ? "border-primary bg-primary/5" : "border-border",
                       )}
                     >
-                      <div className="min-w-0 flex-1">
-                        <p className="font-semibold text-foreground">
-                          {opt.label}
-                          {active && <span className="ml-2 text-xs text-primary">• em uso</span>}
-                          {unavailable && <span className="ml-2 text-xs text-muted-foreground">• sem servidor</span>}
-                        </p>
-                        <p className="text-xs text-muted-foreground">{opt.hint}</p>
-                      </div>
-                      {trialSrvBusy === opt.key && <Loader2 className="h-4 w-4 animate-spin" />}
-                    </button>
+                      <button
+                        type="button"
+                        disabled={unavailable || trialSrvBusy !== null}
+                        onClick={() => void chooseTrialServer(opt.key)}
+                        className="flex min-w-0 flex-1 items-center gap-3 text-left disabled:opacity-50"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-foreground">
+                            {opt.label}
+                            {active && <span className="ml-2 text-xs text-primary">• em uso</span>}
+                            {unavailable && <span className="ml-2 text-xs text-muted-foreground">• sem servidor</span>}
+                            {inMaint && (
+                              <span className="ml-2 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400">
+                                em manutenção
+                              </span>
+                            )}
+                          </p>
+                          <p className="text-xs text-muted-foreground">{opt.hint}</p>
+                        </div>
+                        {trialSrvBusy === opt.key && <Loader2 className="h-4 w-4 animate-spin" />}
+                      </button>
+                      {opt.key !== "auto" && (
+                        <button
+                          type="button"
+                          disabled={maintBusy !== null}
+                          onClick={() => void toggleMaintenance(opt.key, !inMaint)}
+                          className={cn(
+                            "shrink-0 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors disabled:opacity-50",
+                            inMaint
+                              ? "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                              : "border-border text-muted-foreground hover:text-foreground",
+                          )}
+                          title={inMaint ? "Marcar como ativo" : "Marcar em manutenção"}
+                        >
+                          {maintBusy === opt.key ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : inMaint ? (
+                            "Ativar"
+                          ) : (
+                            "Manutenção"
+                          )}
+                        </button>
+                      )}
+                    </div>
                   );
                 })}
               </div>
+              <p className="mt-2 text-[11px] text-muted-foreground">
+                "Manutenção" é só um aviso pra equipe (cliente não vê): serve pra ninguém achar que o servidor caído é bug do site.
+              </p>
             </>
           )}
 
@@ -603,6 +668,33 @@ export function SupportLicenseActions({
                 </label>
               ))}
             </RadioGroup>
+          </div>
+
+          <div>
+            <Label className="text-xs text-muted-foreground">Servidor</Label>
+            <RadioGroup value={createPanel} onValueChange={setCreatePanel} className="mt-2 grid gap-2">
+              {TRIAL_PANEL_OPTIONS.map((opt) => (
+                <label
+                  key={opt.key}
+                  className={cn(
+                    "flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm transition-colors",
+                    createPanel === opt.key ? "border-primary bg-primary/5" : "border-border hover:border-border/80",
+                  )}
+                >
+                  <RadioGroupItem value={opt.key} />
+                  <span className="font-semibold text-foreground">{opt.label}</span>
+                  {opt.key !== "auto" && maint[opt.key] && (
+                    <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400">
+                      em manutenção
+                    </span>
+                  )}
+                  <span className="ml-auto text-xs text-muted-foreground">{opt.hint}</span>
+                </label>
+              ))}
+            </RadioGroup>
+            <p className="mt-1.5 text-[11px] text-muted-foreground">
+              Onde criar o login. Ex.: emitir um 7 dias no servidor que está online.
+            </p>
           </div>
 
           <DialogFooter>
