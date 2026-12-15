@@ -833,6 +833,17 @@ export const adminRenewClientServer = createServerFn({ method: "POST" })
     return { ok: true, expires_at: target.toISOString() };
   });
 
+/**
+ * "já existe" / "already in use" depois de um `add` com credenciais RECÉM-geradas
+ * (aleatórias) = foi o nosso próprio retry que venceu a corrida: a 1ª tentativa
+ * criou a conta e a resposta se perdeu na rede, aí o reenvio achou a conta lá.
+ * Tratar como sucesso evita o pior caso — deixar a conta criada no painel mas
+ * jogar erro e não gravar a licença (conta órfã, "tudo bugado").
+ */
+function panelSaysAlreadyExists(fail?: string | null): boolean {
+  return /j[áa]\s*existe|already\s*in use|already\s*exists|duplicat|\b1004\b/i.test(String(fail ?? ""));
+}
+
 export const adminRecreateLicense = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) => z.object({ licenseId: z.string().uuid() }).parse(i))
@@ -853,7 +864,7 @@ export const adminRecreateLicense = createServerFn({ method: "POST" })
       planSlug: lic.plan_slug, totalPaid: 0, additionalInfo: `shadow-recreate-${lic.id}`,
       panel,
     });
-    if (yr.Fail) throw new Error(`Painel: ${yr.Fail}`);
+    if (yr.Fail && !panelSaysAlreadyExists(yr.Fail)) throw new Error(`Painel: ${yr.Fail}`);
     const { yaarsaExtend } = await import("./yaarsa.server");
     await yaarsaExtend(creds.email, target.toISOString().slice(0, 10), panel);
 
@@ -924,7 +935,7 @@ export const adminReplaceUserTrial = createServerFn({ method: "POST" })
       planSlug: "trial", totalPaid: 0, additionalInfo: `shadow-admin-retrial-${data.userId}`,
       panel: newPanel,
     });
-    if (yr.Fail) throw new Error(`Painel: ${yr.Fail}`);
+    if (yr.Fail && !panelSaysAlreadyExists(yr.Fail)) throw new Error(`Painel: ${yr.Fail}`);
 
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
     const { data: newLic, error: insErr } = await supabaseAdmin.from("licenses").insert({
@@ -1124,7 +1135,7 @@ export const adminCreateLicenseForClient = createServerFn({ method: "POST" })
       additionalInfo: `shadow-admin-${data.isLegacy ? "legacy" : "new"}-${userId.slice(0, 8)}`,
       panel: targetPanel,
     });
-    if (yr.Fail) throw new Error(`Painel[${targetPanel}]: ${yr.Fail}`);
+    if (yr.Fail && !panelSaysAlreadyExists(yr.Fail)) throw new Error(`Painel[${targetPanel}]: ${yr.Fail}`);
     await yaarsaExtend(creds.email, expiresAt.toISOString().slice(0, 10), targetPanel);
 
     const tier: VersionTier = tierFromPlanSlug(data.planSlug);

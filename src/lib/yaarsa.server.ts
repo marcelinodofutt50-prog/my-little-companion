@@ -27,14 +27,35 @@ export const ALL_PANELS: YaarsaPanel[] = ["v455", "v457", "v46"];
  */
 export async function resolveTrialPanel(): Promise<YaarsaPanel> {
   await refreshPanelOverrides();
+
+  // Servidores marcados "em manutenção" pela equipe são pulados: não adianta
+  // o painel estar configurado se está fora do ar. Sem isso, o trial (e o
+  // "recriar trial") tentava criar num servidor offline e dava timeout.
+  let maint: Record<string, boolean> = {};
+  try {
+    const { getSetting } = await import("@/lib/app-settings.server");
+    maint = (await getSetting<Record<string, boolean>>("panel_maintenance")) ?? {};
+  } catch {
+    // sem configuração de manutenção: nenhum painel bloqueado
+  }
+  const online = (p: YaarsaPanel) => (hasPanelServer(p) || isPanelUsable(p)) && !maint[p];
+
   try {
     const { getTrialPanelChoice } = await import("@/lib/app-settings.server");
     const choice = await getTrialPanelChoice();
-    if (choice !== "auto" && (hasPanelServer(choice) || isPanelUsable(choice))) return choice;
+    if (choice !== "auto" && online(choice)) return choice;
   } catch {
     // sem configuração: segue a regra padrão
   }
-  return panelFromPlanSlug("trial");
+
+  const fallback = panelFromPlanSlug("trial");
+  if (online(fallback)) return fallback;
+  // Último recurso: qualquer painel que não esteja em manutenção (prioriza o 4.6,
+  // que costuma estar de pé). Se nada estiver, devolve o padrão pra dar erro claro.
+  for (const p of ["v46", "v455", "v457"] as YaarsaPanel[]) {
+    if (online(p)) return p;
+  }
+  return fallback;
 }
 
 /** Semanal só vai para a VPS 4.5.5 quando existe uma configurada. */
