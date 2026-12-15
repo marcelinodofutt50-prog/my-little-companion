@@ -530,7 +530,13 @@ function DashboardPage() {
                         <Button size="sm" asChild><Link to="/planos">Ver planos</Link></Button>
                       )}
                       {showPlanAction && customerLicenses.length > 0 && (
-                        <Button size="sm" variant="outline" asChild><Link to="/planos">{planActionLabel}</Link></Button>
+                        expiry?.kind === 'trial' ? (
+                          <Button size="sm" asChild className="bg-primary text-primary-foreground hover:bg-primary/90">
+                            <Link to="/planos"><Sparkles aria-hidden="true" className="mr-1.5 h-4 w-4" /> Virar cliente</Link>
+                          </Button>
+                        ) : (
+                          <Button size="sm" variant="outline" asChild><Link to="/planos">{planActionLabel}</Link></Button>
+                        )
                       )}
                       <Button size="sm" variant="ghost" asChild>
                         <Link to="/suporte" search={{}}>Preciso de ajuda</Link>

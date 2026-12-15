@@ -886,6 +886,124 @@ export const repairMyLicenseAccess = createServerFn({ method: "POST" })
     };
   });
 
+const SERVER_LABELS: Record<string, string> = {
+  v455: "Shadow 4.5.5 (semanal)",
+  v457: "Shadow 4.5.7 (mensal)",
+  v46: "Shadow 4.6 (vitalício)",
+};
+
+/** Opções de servidor pro cliente trocar a própria licença (só os que estão online). */
+export const listMyServerOptions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((i: any) => z.object({ licenseId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: lic } = await supabase
+      .from("licenses").select("panel, server_ip").eq("id", data.licenseId).eq("user_id", userId).maybeSingle();
+    if (!lic) throw new Error("Licença não encontrada.");
+    const y = await import("./yaarsa.server");
+    await y.refreshPanelOverrides(true);
+    const { getSetting } = await import("./app-settings.server");
+    const maint = (await getSetting<Record<string, boolean>>("panel_maintenance")) ?? {};
+    let current = (lic as any).panel as string | null;
+    if (!current && (lic as any).server_ip) { try { current = y.panelForHost((lic as any).server_ip); } catch { current = null; } }
+    const options = (["v455", "v457", "v46"] as const).map((k) => ({
+      key: k,
+      label: SERVER_LABELS[k],
+      available: (y.hasPanelServer(k) || y.isPanelUsable(k)) && !maint[k],
+      current: k === current,
+    }));
+    return { current, options };
+  });
+
+/**
+ * O CLIENTE troca a própria licença de servidor. A conta é recriada no servidor
+ * novo preservando a validade (reaproveita healLicenseLogin, que cuida do
+ * add/remove/cexpire e da data), grava panel+server_ip novos e remove a conta
+ * do servidor antigo. Trava: 1 troca a cada 2h por licença (anti-abuso), só
+ * servidores online/fora de manutenção, dono, licença ativa.
+ */
+export const changeMyLicenseServer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((i: any) => z.object({ licenseId: z.string().uuid(), targetPanel: z.enum(["v455", "v457", "v46"]) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: lic } = await supabase
+      .from("licenses").select("*").eq("id", data.licenseId).eq("user_id", userId).maybeSingle();
+    if (!lic) throw new Error("Licença não encontrada.");
+    if ((lic as any).disabled_at) throw new Error("Esta licença está desativada.");
+    if ((lic as any).suspended_at) throw new Error("Esta licença está pausada — despause antes de trocar de servidor.");
+    if ((lic as any).revoked || ((lic as any).expires_at && new Date((lic as any).expires_at).getTime() <= Date.now())) {
+      throw new Error("Esta licença está vencida ou revogada. Renove antes de trocar de servidor.");
+    }
+
+    const y = await import("./yaarsa.server");
+    await y.refreshPanelOverrides(true);
+    let oldPanel = (lic as any).panel as string | null;
+    if (!oldPanel && (lic as any).server_ip) { try { oldPanel = y.panelForHost((lic as any).server_ip); } catch { oldPanel = null; } }
+    if (data.targetPanel === oldPanel) throw new Error("A licença já está nesse servidor.");
+
+    const { getSetting } = await import("./app-settings.server");
+    const maint = (await getSetting<Record<string, boolean>>("panel_maintenance")) ?? {};
+    if (maint[data.targetPanel]) throw new Error("Esse servidor está em manutenção. Escolha outro.");
+    if (!(y.hasPanelServer(data.targetPanel) || y.isPanelUsable(data.targetPanel))) {
+      throw new Error("Esse servidor não está disponível agora.");
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Anti-abuso: no máximo 1 troca a cada 2h por licença (cada troca mexe no painel).
+    const since = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+    const { data: recent } = await (supabaseAdmin as any)
+      .from("integration_logs").select("id")
+      .eq("action", "client_change_server").gte("created_at", since)
+      .contains("context", { license_id: (lic as any).id }).limit(1);
+    if (recent && recent.length) {
+      throw new Error("Você trocou de servidor há pouco. Espere um pouco antes de trocar de novo.");
+    }
+
+    const targetIp = await y.resolvePanelServerHost(data.targetPanel);
+    const { healLicenseLogin } = await import("./license-heal.server");
+    const result = await healLicenseLogin(
+      {
+        id: (lic as any).id,
+        user_id: userId,
+        plan_slug: (lic as any).plan_slug ?? null,
+        yaarsa_username: (lic as any).yaarsa_username,
+        yaarsa_email: (lic as any).yaarsa_email,
+        yaarsa_password_enc: (lic as any).yaarsa_password_enc,
+        panel: data.targetPanel,
+        expires_at: (lic as any).expires_at ?? null,
+        is_trial: (lic as any).is_trial ?? null,
+        server_ip: targetIp,
+      },
+      { reason: "cliente_trocar_servidor" },
+    );
+
+    // Consistência garantida (heal pode não gravar o panel).
+    await (supabaseAdmin as any).from("licenses")
+      .update({ panel: data.targetPanel, server_ip: targetIp }).eq("id", (lic as any).id);
+
+    // Remove do servidor antigo (best-effort: se estiver offline, não trava a troca).
+    try {
+      if (oldPanel && oldPanel !== data.targetPanel) {
+        await y.yaarsaRemoveAccount((lic as any).yaarsa_email, oldPanel as any);
+      }
+    } catch { /* best-effort */ }
+
+    await (supabaseAdmin as any).from("integration_logs").insert({
+      source: `yaarsa-${data.targetPanel}`, action: "client_change_server", outcome: "success",
+      context: { user_id: userId, license_id: (lic as any).id, from: oldPanel, to: data.targetPanel },
+    }).then(() => {}, () => {});
+
+    return {
+      ok: true,
+      panel: data.targetPanel,
+      server_ip: targetIp,
+      credentials: result.credentials,
+      message: `Pronto — sua licença agora está no ${SERVER_LABELS[data.targetPanel]}. No BTmob use o servidor ${targetIp}.`,
+    };
+  });
+
 /**
  * "PERDEU SEU 2FA?" (cliente): recria o acesso do zero — gera um login NOVO e
  * apaga o antigo. O 2FA do arquivo BTMob fica só no aparelho do cliente e não
