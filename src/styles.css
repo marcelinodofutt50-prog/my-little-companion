@@ -239,8 +239,14 @@ html.theme-light .terminal-card {
     font-family: var(--font-mono);
   }
   ::selection {
-    background: var(--primary);
-    color: var(--background);
+    background: oklch(0.70 0.17 255 / 0.45);
+    color: inherit;
+    text-shadow: none;
+  }
+  ::-moz-selection {
+    background: oklch(0.70 0.17 255 / 0.45);
+    color: inherit;
+    text-shadow: none;
   }
 }
 
