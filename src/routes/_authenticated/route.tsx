@@ -21,15 +21,20 @@ function AuthenticatedLayout() {
   const triggerReload = useServerFn(forceReloadSchema);
 
   useEffect(() => {
-    // Implemente uma rotina de verificação automática do schema no carregamento do Centro de Treinamento para detectar e corrigir o cache antes que o usuário veja o erro.
-    // to prevent common "relation not in cache" or permission stale errors
-    // only if the user is likely staff (the function checks internally anyway)
+    // Sincroniza o cache de schema UMA vez por sessão (antes rodava em todo
+    // carregamento autenticado, fazendo um round-trip extra e podendo degradar o
+    // PostgREST bem na hora em que o painel busca as conversas). A primeira
+    // visita ainda corrige cache velho; as navegações seguintes não repetem.
+    try {
+      if (sessionStorage.getItem("schema_synced") === "1") return;
+    } catch { /* sem sessionStorage: segue e sincroniza mesmo assim */ }
+
     const checkAndReload = async () => {
       try {
         await triggerReload();
-        console.log("[auth-gate] Schema sync successful");
+        try { sessionStorage.setItem("schema_synced", "1"); } catch { /* ignore */ }
       } catch (e) {
-        // We don't block the UI if this fails as it's a background optimization
+        // Não bloqueia a UI: é otimização em segundo plano.
         console.warn("[auth-gate] Background schema sync skipped or failed", e);
       }
     };
