@@ -629,7 +629,14 @@ export function SupportChat({
     if (!release) return;
     if (before) setLoadingOlder(true);
     try {
-      const r: any = await listFn({ data: { threadId, limit: 30, before } });
+      // Timeout: quando a aba congela (trocar de app/aba no celular), o fetch
+      // pode ficar PRESO pra sempre. Sem settle, os locks (refreshInFlight +
+      // operations) nunca liberam e toda recarga seguinte vira no-op — aí só o
+      // F5 destrava. O race garante que a promise sempre resolve/rejeita.
+      const r: any = await Promise.race([
+        listFn({ data: { threadId, limit: 30, before } }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("timeout ao carregar mensagens")), 15000)),
+      ]);
       if (!isActiveConversation()) return;
       setLoadError(false);
       const newMsgs = normalizeSupportMessages(r.messages, threadId);
@@ -819,7 +826,9 @@ export function SupportChat({
       // focus + visibilitychange disparam juntos: evita consultas repetidas.
       if (now - lastResyncRef.current < 3000) return;
       lastResyncRef.current = now;
-      void loadMessages();
+      // Recarga silenciosa (background): se demorar/falhar ao voltar pra aba,
+      // não joga toast de erro na cara; o importante é puxar o que chegou.
+      void loadMessages(undefined, true);
       markSeen();
     };
     document.addEventListener("visibilitychange", resync);
