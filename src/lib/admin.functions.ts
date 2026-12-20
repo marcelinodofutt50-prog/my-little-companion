@@ -898,7 +898,10 @@ export const adminReplaceUserTrial = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) => z.object({ userId: z.string().uuid(), postToThreadId: z.string().uuid().optional() }).parse(i))
   .handler(async ({ data, context }) => {
-    await assertAdmin(context);
+    // Suporte (moderador) também recria trial: é ação do painel de atendimento e
+    // menos sensível que emitir licença (adminCreateLicenseForClient), que já é
+    // assertStaff. Antes exigia assertAdmin, então o atendente levava "Forbidden".
+    await assertStaff(context);
     await assertFreshMfa(context); // recriar trial = destrutivo: 2FA fresco
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { yaarsaCreateAccount, yaarsaRemoveAccount, generateCredentials, encrypt, resolveTrialPanel, resolvePanelServerHost } = await import("./yaarsa.server");
