@@ -14,6 +14,8 @@ import {
   X,
   CalendarClock,
   Server,
+  RotateCcw,
+  ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supportErrorMessage } from "@/lib/support-error";
@@ -52,7 +54,8 @@ import { cn } from "@/lib/utils";
 import { adminReplaceUserTrial, adminCreateLicenseForClient, adminHealUserLogins } from "@/lib/admin.functions";
 import { adminAttachReceiptForUser } from "@/lib/purchase-evidence.functions";
 import { adminSetGangstarAccess, adminGetGangstarAccess } from "@/lib/gangstar.functions";
-import { staffListRenewableLicenses, staffRenewClientServer } from "@/lib/support-server-renewal.functions";
+import { staffListRenewableLicenses, staffRenewClientServer, staffVerifyLicensePanel } from "@/lib/support-server-renewal.functions";
+import { staffResumeLicense } from "@/lib/license.functions";
 import { staffGetTrialPanel, staffSetTrialPanel, staffGetPanelMaintenance, staffSetPanelMaintenance } from "@/lib/support-trial-panel.functions";
 import { useStepUpMfa } from "@/components/StepUpMfaDialog";
 import { Gamepad2 } from "lucide-react";
@@ -128,6 +131,8 @@ export function SupportLicenseActions({
   const getGangstar = useServerFn(adminGetGangstarAccess);
   const listRenewable = useServerFn(staffListRenewableLicenses);
   const renewServer = useServerFn(staffRenewClientServer);
+  const verifyPanel = useServerFn(staffVerifyLicensePanel);
+  const resumeLicense = useServerFn(staffResumeLicense);
   const getTrialPanel = useServerFn(staffGetTrialPanel);
   const setTrialPanel = useServerFn(staffSetTrialPanel);
   const getMaintenance = useServerFn(staffGetPanelMaintenance);
@@ -139,6 +144,10 @@ export function SupportLicenseActions({
   const [renewLoading, setRenewLoading] = useState(false);
   const [renewList, setRenewList] = useState<any[]>([]);
   const [renewBusyId, setRenewBusyId] = useState<string | null>(null);
+  const [resumeBusyId, setResumeBusyId] = useState<string | null>(null);
+  const [verifyBusyId, setVerifyBusyId] = useState<string | null>(null);
+  // Resultado da verificação no painel, por licença (id -> { verdict, message }).
+  const [verifications, setVerifications] = useState<Record<string, { verdict: string; message: string }>>({});
 
   const [trialSrvOpen, setTrialSrvOpen] = useState(false);
   const [trialSrvLoading, setTrialSrvLoading] = useState(false);
@@ -237,10 +246,51 @@ export function SupportLicenseActions({
         /* se a recarga falhar, mantém a lista atual */
       }
       onDone?.();
+      // Verificação automática: confirma no painel que a renovação pegou.
+      await runVerify(licenseId);
     } catch (e: any) {
       toast.error(supportErrorMessage(e, "Não foi possível renovar o servidor."));
     } finally {
       setRenewBusyId(null);
+    }
+  };
+
+  // Relê o painel e guarda o resultado da verificação para a licença.
+  const runVerify = async (licenseId: string) => {
+    setVerifyBusyId(licenseId);
+    try {
+      const v: any = await verifyPanel({ data: { userId, licenseId } });
+      setVerifications((prev) => ({ ...prev, [licenseId]: { verdict: v.verdict, message: v.message } }));
+    } catch (e: any) {
+      setVerifications((prev) => ({
+        ...prev,
+        [licenseId]: { verdict: "unreadable", message: supportErrorMessage(e, "Não foi possível verificar no painel.") },
+      }));
+    } finally {
+      setVerifyBusyId(null);
+    }
+  };
+
+  // Reativa (despausa) o login usando o fluxo canônico testado (resumeLicenseCore):
+  // recria a conta com a senha original e descongela os dias. É o jeito certo de
+  // restaurar um cliente pausado — "Renovar servidor" não despausa de propósito.
+  const doResume = async (licenseId: string) => {
+    setResumeBusyId(licenseId);
+    try {
+      const r: any = await runWithStepUp(() => resumeLicense({ data: { licenseId } }));
+      toast.success(r?.message ?? "Login reativado com sucesso.");
+      try {
+        const fresh: any = await listRenewable({ data: { userId } });
+        setRenewList(fresh?.licenses ?? []);
+      } catch {
+        /* mantém a lista atual */
+      }
+      onDone?.();
+      await runVerify(licenseId);
+    } catch (e: any) {
+      toast.error(supportErrorMessage(e, "Não foi possível reativar o login."));
+    } finally {
+      setResumeBusyId(null);
     }
   };
 
@@ -539,8 +589,11 @@ export function SupportLicenseActions({
           <DialogHeader>
             <DialogTitle>Renovar mensalidade do servidor</DialogTitle>
             <DialogDescription>
-              Adianta a mensalidade de <strong>{email ?? "este cliente"}</strong> até o próximo dia 20 e
-              destrava o acesso no BTmob na hora. Use quando o cliente já pagou a mensalidade do servidor.
+              <strong>Renovar servidor</strong> adianta a mensalidade de{" "}
+              <strong>{email ?? "este cliente"}</strong> até o próximo dia 20 (use quando o cliente já
+              pagou o servidor). Se a licença estiver <strong>pausada</strong>, use <strong>Reativar
+              login</strong> — renovar o servidor não despausa. Depois de cada ação, o sistema verifica
+              no painel se o acesso está mesmo valendo.
             </DialogDescription>
           </DialogHeader>
 
@@ -554,25 +607,55 @@ export function SupportLicenseActions({
             </p>
           ) : (
             <div className="grid gap-2">
-              {renewList.map((l) => (
-                <div key={l.id} className="flex items-center gap-3 rounded-lg border border-border p-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-foreground">{licenseLabel(l)}</p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {l.yaarsa_email || "sem login"}
-                      {l.server_paid_until
-                        ? ` · servidor até ${new Date(l.server_paid_until).toLocaleDateString("pt-BR")}`
-                        : " · sem data de servidor"}
-                      {l.revoked ? " · revogada" : ""}
-                      {l.suspended ? " · pausada" : ""}
-                    </p>
+              {renewList.map((l) => {
+                const v = verifications[l.id];
+                const anyBusy = renewBusyId !== null || resumeBusyId !== null || verifyBusyId !== null;
+                return (
+                  <div key={l.id} className="rounded-lg border border-border p-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-foreground">{licenseLabel(l)}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {l.yaarsa_email || "sem login"}
+                        {l.server_paid_until
+                          ? ` · servidor até ${new Date(l.server_paid_until).toLocaleDateString("pt-BR")}`
+                          : " · sem data de servidor"}
+                        {l.revoked ? " · revogada" : ""}
+                        {l.suspended ? " · pausada" : ""}
+                      </p>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      {l.suspended && (
+                        <Button size="sm" onClick={() => void doResume(l.id)} disabled={anyBusy}>
+                          {resumeBusyId === l.id ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <RotateCcw className="mr-1 h-4 w-4" />}
+                          Reativar login
+                        </Button>
+                      )}
+                      <Button size="sm" variant={l.suspended ? "outline" : "default"} onClick={() => void doRenewServer(l.id)} disabled={anyBusy}>
+                        {renewBusyId === l.id ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <CalendarClock className="mr-1 h-4 w-4" />}
+                        Renovar servidor
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => void runVerify(l.id)} disabled={anyBusy}>
+                        {verifyBusyId === l.id ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-1 h-4 w-4" />}
+                        Verificar
+                      </Button>
+                    </div>
+                    {v && (
+                      <p
+                        className={`mt-2 text-xs ${
+                          v.verdict === "active"
+                            ? "text-emerald-500"
+                            : v.verdict === "unreadable"
+                              ? "text-muted-foreground"
+                              : "text-amber-500"
+                        }`}
+                      >
+                        {v.verdict === "active" ? "✓ " : "⚠ "}
+                        {v.message}
+                      </p>
+                    )}
                   </div>
-                  <Button size="sm" onClick={() => void doRenewServer(l.id)} disabled={renewBusyId !== null}>
-                    {renewBusyId === l.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarClock className="h-4 w-4" />}
-                    Renovar
-                  </Button>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
 

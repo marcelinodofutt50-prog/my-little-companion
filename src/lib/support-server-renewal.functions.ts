@@ -102,3 +102,95 @@ export const staffRenewClientServer = createServerFn({ method: "POST" })
 
     return { ok: true, expires_at: out.expires_at, message: out.message };
   });
+
+/**
+ * Verificação (só leitura) de que a licença está de fato ativa no painel.
+ *
+ * Relê a conta no Yaarsa e compara com o banco, sem alterar nada. Serve pra
+ * confirmar, depois de renovar/reativar, que o acesso vale no BTmob — e pra
+ * flagrar os casos em que o site diz "liberado" mas o painel não bateu.
+ */
+export type PanelVerification = {
+  verdict: "active" | "expired_on_panel" | "not_found" | "unreadable";
+  message: string;
+  known: boolean;
+  panelDate: string | null; // YYYY-MM-DD lido do painel
+  suspended: boolean;
+  server_paid_until: string | null;
+  panel: string | null;
+};
+
+export const staffVerifyLicensePanel = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((i: unknown) =>
+    z.object({ userId: z.string().uuid(), licenseId: z.string().uuid() }).parse(i),
+  )
+  .handler(async ({ data, context }): Promise<PanelVerification> => {
+    const { assertStaff } = await import("@/lib/admin-helpers.server");
+    await assertStaff(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: lic } = await supabaseAdmin
+      .from("licenses")
+      .select("id, yaarsa_email, panel, server_ip, server_paid_until, suspended_at, is_trial")
+      .eq("id", data.licenseId)
+      .eq("user_id", data.userId)
+      .maybeSingle();
+    if (!lic) throw new Error("Licença não encontrada para este cliente.");
+
+    const api = await import("./yaarsa.server");
+    await api.refreshPanelOverrides();
+    const panel =
+      ((lic as any).server_ip ? api.panelForHost((lic as any).server_ip) : null) ??
+      (lic as any).panel ??
+      "v457";
+
+    const suspended = !!(lic as any).suspended_at;
+    const base = {
+      known: false,
+      panelDate: null as string | null,
+      suspended,
+      server_paid_until: (lic as any).server_paid_until ?? null,
+      panel,
+    };
+
+    let acc: { known: boolean; expireDate: string | null };
+    try {
+      acc = await api.yaarsaReadAccount((lic as any).yaarsa_email, panel);
+    } catch {
+      return { ...base, verdict: "unreadable", message: "Não foi possível ler o painel agora. Tente de novo em instantes." };
+    }
+
+    if (!acc.known) {
+      // Conta ausente: numa licença pausada isso é esperado (a conta é removida
+      // na pausa); fora da pausa é sinal de que o login não existe no painel.
+      return {
+        ...base,
+        verdict: "not_found",
+        message: suspended
+          ? "A licença está pausada — a conta não existe no painel até ser reativada."
+          : "A conta NÃO foi encontrada no painel. O login não funciona no BTmob — reative/recrie.",
+      };
+    }
+
+    const panelDate = acc.expireDate;
+    const panelMs = panelDate ? Date.parse(`${panelDate}T23:59:59-03:00`) : NaN;
+    const future = Number.isFinite(panelMs) && panelMs > Date.now();
+    if (!future) {
+      return {
+        ...base,
+        known: true,
+        panelDate,
+        verdict: "expired_on_panel",
+        message: `Painel vencido em ${panelDate ?? "data ilegível"} — o servidor não está pago. Renove.`,
+      };
+    }
+
+    return {
+      ...base,
+      known: true,
+      panelDate,
+      verdict: "active",
+      message: `Verificado: conta ativa no painel até ${new Date(panelMs).toLocaleDateString("pt-BR")}.`,
+    };
+  });
