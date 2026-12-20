@@ -226,11 +226,16 @@ export function SupportLicenseActions({
         renewServer({ data: { userId, licenseId, postToThreadId: threadId } }),
       );
       toast.success(r?.message ?? "Mensalidade do servidor renovada.");
-      setRenewList((prev) =>
-        prev.map((l) =>
-          l.id === licenseId ? { ...l, server_paid_until: r?.expires_at ?? l.server_paid_until, revoked: false } : l,
-        ),
-      );
+      // Recarrega do servidor pra mostrar o estado REAL. A atualização otimista
+      // antiga gravava r.expires_at (expiração da licença) no campo
+      // server_paid_until (mensalidade) — campos diferentes — e por isso a
+      // tela continuava com a data velha depois de renovar.
+      try {
+        const fresh: any = await listRenewable({ data: { userId } });
+        setRenewList(fresh?.licenses ?? []);
+      } catch {
+        /* se a recarga falhar, mantém a lista atual */
+      }
       onDone?.();
     } catch (e: any) {
       toast.error(supportErrorMessage(e, "Não foi possível renovar o servidor."));
@@ -530,7 +535,7 @@ export function SupportLicenseActions({
 
       {/* Renovar mensalidade do servidor — lista as licenças do cliente e renova até o dia 20 */}
       <Dialog open={renewOpen} onOpenChange={(o) => { if (renewBusyId === null) setRenewOpen(o); }}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Renovar mensalidade do servidor</DialogTitle>
             <DialogDescription>
