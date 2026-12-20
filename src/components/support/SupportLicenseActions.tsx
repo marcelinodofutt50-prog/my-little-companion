@@ -16,6 +16,7 @@ import {
   Server,
 } from "lucide-react";
 import { toast } from "sonner";
+import { supportErrorMessage } from "@/lib/support-error";
 import { Button } from "@/components/ui/button";
 import { ToolbarGroup, toolbarItem } from "@/components/support/chat-toolbar";
 import {
@@ -178,7 +179,7 @@ export function SupportLicenseActions({
       setTrialOpen(false);
       onDone?.();
     } catch (e: any) {
-      toast.error(e?.message ?? "Não foi possível recriar a trial.");
+      toast.error(supportErrorMessage(e, "Não foi possível recriar a trial."));
     } finally {
       setTrialBusy(false);
     }
@@ -202,7 +203,7 @@ export function SupportLicenseActions({
       toast.success(next ? "Acesso ao painel Gangstar liberado." : "Acesso ao painel Gangstar removido.");
       onDone?.();
     } catch (e: any) {
-      toast.error(e?.message ?? "Não foi possível alterar o acesso Gangstar.");
+      toast.error(supportErrorMessage(e, "Não foi possível alterar o acesso Gangstar."));
     } finally {
       setGangstarBusy(false);
     }
@@ -214,7 +215,7 @@ export function SupportLicenseActions({
     setRenewList([]);
     listRenewable({ data: { userId } })
       .then((r: any) => setRenewList(r?.licenses ?? []))
-      .catch((e: any) => toast.error(e?.message ?? "Não foi possível carregar as licenças."))
+      .catch((e: any) => toast.error(supportErrorMessage(e, "Não foi possível carregar as licenças.")))
       .finally(() => setRenewLoading(false));
   };
 
@@ -232,7 +233,7 @@ export function SupportLicenseActions({
       );
       onDone?.();
     } catch (e: any) {
-      toast.error(e?.message ?? "Não foi possível renovar o servidor.");
+      toast.error(supportErrorMessage(e, "Não foi possível renovar o servidor."));
     } finally {
       setRenewBusyId(null);
     }
@@ -244,7 +245,7 @@ export function SupportLicenseActions({
     setTrialSrv(null);
     getTrialPanel()
       .then((r: any) => { setTrialSrv(r); if (r?.maintenance) setMaint(r.maintenance); })
-      .catch((e: any) => toast.error(e?.message ?? "Não foi possível carregar o servidor dos trials."))
+      .catch((e: any) => toast.error(supportErrorMessage(e, "Não foi possível carregar o servidor dos trials.")))
       .finally(() => setTrialSrvLoading(false));
   };
 
@@ -258,7 +259,7 @@ export function SupportLicenseActions({
       }
       toast.success(on ? "Servidor marcado como em manutenção." : "Servidor marcado como ativo.");
     } catch (e: any) {
-      toast.error(e?.message ?? "Não foi possível mudar o status do servidor.");
+      toast.error(supportErrorMessage(e, "Não foi possível mudar o status do servidor."));
     } finally {
       setMaintBusy(null);
     }
@@ -279,7 +280,7 @@ export function SupportLicenseActions({
         toast.error(r?.message ?? "Não foi possível salvar a escolha.");
       }
     } catch (e: any) {
-      toast.error(e?.message ?? "Falha ao salvar a escolha.");
+      toast.error(supportErrorMessage(e, "Falha ao salvar a escolha."));
     } finally {
       setTrialSrvBusy(null);
     }
@@ -300,7 +301,7 @@ export function SupportLicenseActions({
       }
       onDone?.();
     } catch (e: any) {
-      toast.error(e?.message ?? "Falha ao reparar o acesso.");
+      toast.error(supportErrorMessage(e, "Falha ao reparar o acesso."));
     } finally {
       setHealBusy(false);
     }
@@ -347,7 +348,7 @@ export function SupportLicenseActions({
       resetLicense();
       onDone?.();
     } catch (e: any) {
-      toast.error(e?.message ?? "Não foi possível emitir a licença.");
+      toast.error(supportErrorMessage(e, "Não foi possível emitir a licença."));
     } finally {
       setLicBusy(false);
     }
