@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { supportErrorMessage } from "@/lib/support-error";
 import { useServerFn } from "@tanstack/react-start";
 import { createThreadSummaryRequestGuard } from "@/lib/support-summary-request";
 import { summarizeThread, escalateThread, type ThreadSummary } from "@/lib/support-summary.functions";
@@ -61,7 +62,7 @@ export function useThreadSummary(threadId: string) {
       setSummaryResult({ threadId, value });
       setOpenThreadId(threadId);
     } catch (e: any) {
-      if (requests.current.isCurrent(request)) toast.error(e?.message || "Não foi possível gerar o resumo.");
+      if (requests.current.isCurrent(request)) toast.error(supportErrorMessage(e, "Não foi possível gerar o resumo."));
     } finally {
       if (requests.current.isCurrent(request)) setLoadingThreadId(null);
     }
@@ -75,7 +76,7 @@ export function useThreadSummary(threadId: string) {
       const r: any = await escalate({ data: { threadId, reason } });
       if (requests.current.isCurrent(request)) toast.success(`Encaminhado para o suporte. Protocolo ${r.protocol}`);
     } catch (e: any) {
-      if (requests.current.isCurrent(request)) toast.error(e?.message || "Falha ao encaminhar para o suporte.");
+      if (requests.current.isCurrent(request)) toast.error(supportErrorMessage(e, "Falha ao encaminhar para o suporte."));
     } finally {
       if (requests.current.isCurrent(request)) setEscalatingThreadId(null);
     }

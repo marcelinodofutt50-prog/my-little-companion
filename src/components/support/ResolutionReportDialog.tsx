@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { supportErrorMessage } from "@/lib/support-error";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Loader2, CheckCircle2, Trophy } from "lucide-react";
@@ -83,7 +84,7 @@ export function ResolutionReportDialog({
       onOpenChange(false);
       onResolved();
     } catch (e: any) {
-      toast.error(e?.message || "Não foi possível resolver o atendimento.");
+      toast.error(supportErrorMessage(e, "Não foi possível resolver o atendimento."));
     } finally {
       setSaving(false);
     }

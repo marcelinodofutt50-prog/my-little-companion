@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo, useRef } from "react";
+import { supportErrorMessage } from "@/lib/support-error";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { adminListThreads, adminAssumeThread, adminCloseThread } from "@/lib/admin.functions";
@@ -133,7 +134,7 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
       if (isCurrent()) setHistoryResults(res?.results ?? []);
     } catch (e: any) {
       if (!isCurrent()) return;
-      toast.error(e?.message || "Falha ao buscar no histórico");
+      toast.error(supportErrorMessage(e, "Falha ao buscar no histórico"));
       setHistoryError(true);
       setHistoryResults([]);
     } finally {
@@ -200,7 +201,7 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
       setSelectedId(null);
       loadThreads();
     } catch (e: any) {
-      toast.error(e?.message || "Falha ao unificar tickets");
+      toast.error(supportErrorMessage(e, "Falha ao unificar tickets"));
     } finally {
       setMerging(false);
     }
@@ -339,7 +340,7 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
       toast.success("Ticket assumido com sucesso");
       loadThreads();
     } catch (e: any) {
-      toast.error(e.message);
+      toast.error(supportErrorMessage(e, "Não foi possível assumir o ticket."));
     } finally {
       release();
       setTicketBusy((current) => current === id ? null : current);
@@ -356,7 +357,7 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
       setSelectedId((current) => current === id ? null : current);
       loadThreads();
     } catch (e: any) {
-      toast.error(e.message);
+      toast.error(supportErrorMessage(e, "Não foi possível encerrar o ticket."));
     } finally {
       release();
       setTicketBusy((current) => current === id ? null : current);

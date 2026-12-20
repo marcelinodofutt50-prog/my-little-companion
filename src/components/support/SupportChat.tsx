@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { supportErrorMessage } from "@/lib/support-error";
 import { RENEWAL_ACTION } from "@/lib/support-renewal-rules";
 import { TRAINING_ACTION } from "@/lib/support-canned";
 import { createConversationScope } from "@/lib/conversation-scope";
@@ -454,7 +455,7 @@ export function SupportChat({
       }
     } catch (e: any) {
       if (!isCurrent() || !isActiveConversation()) return;
-      toast.error(e?.message || "Não foi possível sugerir uma resposta agora.");
+      toast.error(supportErrorMessage(e, "Não foi possível sugerir uma resposta agora."));
     } finally {
       if (isCurrent()) setSuggesting(false);
     }
@@ -476,7 +477,7 @@ export function SupportChat({
       }
     } catch (e: any) {
       if (!isCurrent() || !isActiveConversation()) return;
-      toast.error(e?.message || "Não foi possível reformular o texto agora.");
+      toast.error(supportErrorMessage(e, "Não foi possível reformular o texto agora."));
     } finally {
       if (isCurrent()) setRefining(null);
     }
@@ -996,7 +997,7 @@ export function SupportChat({
       setAtBottom(true);
     } catch (e: any) {
       if (!isActiveConversation()) return;
-      const message = e?.message || "Falha ao enviar a mensagem.";
+      const message = supportErrorMessage(e, "Falha ao enviar a mensagem.");
       setPending((prev) =>
         prev.map((p) => (p.clientId === clientId ? { ...p, status: "failed", error: message } : p)),
       );

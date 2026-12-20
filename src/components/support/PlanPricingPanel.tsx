@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { supportErrorMessage } from "@/lib/support-error";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Tag, Check, Info } from "lucide-react";
 import { toast } from "sonner";
@@ -27,7 +28,7 @@ export function PlanPricingPanel() {
       setRows(r);
       setErr(null);
     } catch (e: any) {
-      setErr(e?.message || "Não foi possível carregar os preços.");
+      setErr(supportErrorMessage(e, "Não foi possível carregar os preços."));
     }
   };
 
@@ -53,7 +54,7 @@ export function PlanPricingPanel() {
       setDrafts((d) => { const n = { ...d }; delete n[row.slug]; return n; });
       toast.success(`Mínimo de "${row.name}" salvo: ${formatBrl(parsed)}.`);
     } catch (e: any) {
-      toast.error(e?.message || "Falha ao salvar.");
+      toast.error(supportErrorMessage(e, "Falha ao salvar."));
     } finally {
       setSavingSlug(null);
     }
