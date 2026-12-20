@@ -51,7 +51,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { adminReplaceUserTrial, adminCreateLicenseForClient, adminHealUserLogins } from "@/lib/admin.functions";
+import { adminReplaceUserTrial, adminCreateLicenseForClient, adminHealUserLogins, adminHealLicenseLogin } from "@/lib/admin.functions";
 import { adminAttachReceiptForUser } from "@/lib/purchase-evidence.functions";
 import { adminSetGangstarAccess, adminGetGangstarAccess } from "@/lib/gangstar.functions";
 import { staffListRenewableLicenses, staffRenewClientServer, staffVerifyLicensePanel } from "@/lib/support-server-renewal.functions";
@@ -133,6 +133,7 @@ export function SupportLicenseActions({
   const renewServer = useServerFn(staffRenewClientServer);
   const verifyPanel = useServerFn(staffVerifyLicensePanel);
   const resumeLicense = useServerFn(staffResumeLicense);
+  const healLicense = useServerFn(adminHealLicenseLogin);
   const getTrialPanel = useServerFn(staffGetTrialPanel);
   const setTrialPanel = useServerFn(staffSetTrialPanel);
   const getMaintenance = useServerFn(staffGetPanelMaintenance);
@@ -146,6 +147,7 @@ export function SupportLicenseActions({
   const [renewBusyId, setRenewBusyId] = useState<string | null>(null);
   const [resumeBusyId, setResumeBusyId] = useState<string | null>(null);
   const [verifyBusyId, setVerifyBusyId] = useState<string | null>(null);
+  const [healBusyId, setHealBusyId] = useState<string | null>(null);
   // Resultado da verificação no painel, por licença (id -> { verdict, message }).
   const [verifications, setVerifications] = useState<Record<string, { verdict: string; message: string }>>({});
 
@@ -291,6 +293,29 @@ export function SupportLicenseActions({
       toast.error(supportErrorMessage(e, "Não foi possível reativar o login."));
     } finally {
       setResumeBusyId(null);
+    }
+  };
+
+  // Recria o login no painel quando a conta sumiu (mesma lógica do "Reparar
+  // acesso", por licença): healLicenseLogin recria com as credenciais salvas e
+  // a validade correta. Só faz sentido quando a licença NÃO está pausada.
+  const doRecreateLogin = async (licenseId: string) => {
+    setHealBusyId(licenseId);
+    try {
+      const r: any = await runWithStepUp(() => healLicense({ data: { licenseId, forceRecreate: true } }));
+      toast.success(r?.message ?? "Login recriado no painel.", { duration: 9000 });
+      try {
+        const fresh: any = await listRenewable({ data: { userId } });
+        setRenewList(fresh?.licenses ?? []);
+      } catch {
+        /* mantém a lista atual */
+      }
+      onDone?.();
+      await runVerify(licenseId);
+    } catch (e: any) {
+      toast.error(supportErrorMessage(e, "Não foi possível recriar o login."));
+    } finally {
+      setHealBusyId(null);
     }
   };
 
@@ -609,7 +634,10 @@ export function SupportLicenseActions({
             <div className="grid gap-2">
               {renewList.map((l) => {
                 const v = verifications[l.id];
-                const anyBusy = renewBusyId !== null || resumeBusyId !== null || verifyBusyId !== null;
+                const anyBusy =
+                  renewBusyId !== null || resumeBusyId !== null || verifyBusyId !== null || healBusyId !== null;
+                // Conta sumiu do painel e a licença NÃO está pausada -> oferece recriar.
+                const canRecreate = v?.verdict === "not_found" && !l.suspended;
                 return (
                   <div key={l.id} className="rounded-lg border border-border p-3">
                     <div className="min-w-0">
@@ -640,18 +668,26 @@ export function SupportLicenseActions({
                       </Button>
                     </div>
                     {v && (
-                      <p
-                        className={`mt-2 text-xs ${
-                          v.verdict === "active"
-                            ? "text-emerald-500"
-                            : v.verdict === "unreadable"
-                              ? "text-muted-foreground"
-                              : "text-amber-500"
-                        }`}
-                      >
-                        {v.verdict === "active" ? "✓ " : "⚠ "}
-                        {v.message}
-                      </p>
+                      <div className="mt-2">
+                        <p
+                          className={`text-xs ${
+                            v.verdict === "active"
+                              ? "text-emerald-500"
+                              : v.verdict === "unreadable"
+                                ? "text-muted-foreground"
+                                : "text-amber-500"
+                          }`}
+                        >
+                          {v.verdict === "active" ? "✓ " : "⚠ "}
+                          {v.message}
+                        </p>
+                        {canRecreate && (
+                          <Button size="sm" variant="secondary" className="mt-2" onClick={() => void doRecreateLogin(l.id)} disabled={anyBusy}>
+                            {healBusyId === l.id ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Wrench className="mr-1 h-4 w-4" />}
+                            Recriar login
+                          </Button>
+                        )}
+                      </div>
                     )}
                   </div>
                 );
