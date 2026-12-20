@@ -72,9 +72,16 @@ export function firstLifetimeServerCutoff(now = new Date()): Date {
  * - Em ambos os casos o acesso volta na hora (sem `revoked`, sem atraso).
  */
 export function planServerRenewal(license: RenewableLicense, paidUntil: Date): RenewalPlan {
+  // Vitalício é guardado como expires_at = null. Renovar o servidor NUNCA pode
+  // dar uma data finita a ele (senão o vitalício passaria a "vencer" no dia 20).
+  const isLifetime = license.expires_at === null;
   const currentEnd = license.expires_at ? new Date(license.expires_at) : null;
   const keepsLongerExpiry = !!currentEnd && currentEnd.getTime() > paidUntil.getTime();
-  const expiresAt = keepsLongerExpiry ? license.expires_at! : paidUntil.toISOString();
+  const expiresAt = isLifetime
+    ? null
+    : keepsLongerExpiry
+      ? license.expires_at!
+      : paidUntil.toISOString();
 
   const patch: RenewalPlan["patch"] = {
     server_paid_until: paidUntil.toISOString(),
@@ -88,10 +95,9 @@ export function planServerRenewal(license: RenewableLicense, paidUntil: Date): R
 
   // O painel guarda a MENOR data entre a licença e o corte do servidor: é ela
   // que trava o BTmob se a mensalidade do mês seguinte não for paga. No
-  // vitalício isso mantém o dia 20 no painel sem rebaixar a licença no site.
-  const panelDate = new Date(
-    Math.min(new Date(expiresAt).getTime(), paidUntil.getTime()),
-  );
+  // vitalício (sem fim) é só o corte do servidor.
+  const licenseEndMs = isLifetime ? Number.POSITIVE_INFINITY : new Date(expiresAt as string).getTime();
+  const panelDate = new Date(Math.min(licenseEndMs, paidUntil.getTime()));
   // Regra do painel (fuso de Brasília): vitalício fica no dia 20; mensal e
   // semanal ganham +1 dia de folga, porque o BTmob corta à meia-noite.
   const slug = String(license.plan_slug ?? "").toLowerCase();
