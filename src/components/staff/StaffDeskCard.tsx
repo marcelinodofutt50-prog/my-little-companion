@@ -8,8 +8,9 @@ const SupportStatsPanel = lazy(() => import("@/components/support/SupportStatsPa
 const SupportStaffMetrics = lazy(() => import("@/components/support/SupportStaffMetrics").then((m) => ({ default: m.SupportStaffMetrics })));
 const PlanPricingPanel = lazy(() => import("@/components/support/PlanPricingPanel").then((m) => ({ default: m.PlanPricingPanel })));
 const AdminPurchaseEvidence = lazy(() => import("@/components/admin/AdminPurchaseEvidence").then((m) => ({ default: m.AdminPurchaseEvidence })));
+const StaffCustomerLookup = lazy(() => import("@/components/staff/StaffCustomerLookup").then((m) => ({ default: m.StaffCustomerLookup })));
 
-type Tab = "chat" | "stats" | "apk" | "receipts" | "pricing";
+type Tab = "chat" | "clientes" | "stats" | "apk" | "receipts" | "pricing";
 
 /** Central da equipe dentro do painel do cliente: só aparece para admin/suporte/moderação. */
 export function StaffDeskCard() {
@@ -26,7 +27,7 @@ export function StaffDeskCard() {
     });
   }, []);
   if (!isStaff) return null;
-  const tabs: [Tab, string][] = [["chat", "Chat"], ["stats", "Métricas"], ["apk", "APKs"], ["receipts", "Comprovantes"], ["pricing", "Preços"]];
+  const tabs: [Tab, string][] = [["chat", "Chat"], ["clientes", "Clientes"], ["stats", "Métricas"], ["apk", "APKs"], ["receipts", "Comprovantes"], ["pricing", "Preços"]];
   return (
     <section className="mb-6 rounded-2xl border border-primary/30 bg-card/50 p-4">
       <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between">
@@ -45,6 +46,7 @@ export function StaffDeskCard() {
           </div>
           <Suspense fallback={<div className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Carregando…</div>}>
             {tab === "chat" && <AdminSupportPanel />}
+            {tab === "clientes" && <StaffCustomerLookup />}
             {tab === "stats" && (
               <div className="space-y-4">
                 <SupportStaffMetrics />

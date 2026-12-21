@@ -1003,7 +1003,10 @@ export const adminFindUsers = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) => z.object({ query: z.string().trim().min(2).max(120) }).parse(i))
   .handler(async ({ data, context }) => {
-    await assertAdmin(context);
+    // Liberado para toda a equipe (Central da Equipe): a busca de cliente é
+    // leitura e os dados sensíveis continuam atrás de assertStaff/RLS nas
+    // funções de detalhe (ficha, comprovantes, licenças).
+    await assertStaff(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const q = data.query.trim();
     const like = `%${safeSearch(q)}%`;
