@@ -636,8 +636,9 @@ export function SupportLicenseActions({
                 const v = verifications[l.id];
                 const anyBusy =
                   renewBusyId !== null || resumeBusyId !== null || verifyBusyId !== null || healBusyId !== null;
-                // Conta sumiu do painel e a licença NÃO está pausada -> oferece recriar.
-                const canRecreate = v?.verdict === "not_found" && !l.suspended;
+                // Conta não confirmada no painel (sumiu ou leitura falhou) e a
+                // licença NÃO está pausada -> oferece recriar como opção manual.
+                const canRecreate = (v?.verdict === "not_found" || v?.verdict === "unreadable") && !l.suspended;
                 return (
                   <div key={l.id} className="rounded-lg border border-border p-3">
                     <div className="min-w-0">

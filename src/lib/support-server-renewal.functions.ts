@@ -162,14 +162,17 @@ export const staffVerifyLicensePanel = createServerFn({ method: "POST" })
     }
 
     if (!acc.known) {
-      // Conta ausente: numa licença pausada isso é esperado (a conta é removida
-      // na pausa); fora da pausa é sinal de que o login não existe no painel.
+      // known:false NÃO prova que a conta não existe — a leitura pode ter
+      // falhado (painel sem leitura, erro transitório, formato diferente).
+      // Numa licença pausada a ausência é esperada (conta removida na pausa);
+      // fora da pausa, reportamos "não confirmado" em vez de "não existe —
+      // recrie", para nunca mandar recriar uma conta que está funcionando.
       return {
         ...base,
-        verdict: "not_found",
+        verdict: suspended ? "not_found" : "unreadable",
         message: suspended
-          ? "A licença está pausada — a conta não existe no painel até ser reativada."
-          : "A conta NÃO foi encontrada no painel. O login não funciona no BTmob — reative/recrie.",
+          ? "A licença está pausada — a conta fica fora do painel até ser reativada. Use Reativar login."
+          : "Não consegui confirmar a conta no painel agora (a leitura falhou). O login pode estar funcionando normalmente. Se o cliente disser que não entra no BTmob, use Recriar login; senão, ignore.",
       };
     }
 

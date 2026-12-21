@@ -809,7 +809,12 @@ export async function yaarsaReadAccount(
       };
     }
   }
-  readUnsupported[panel] = true;
+  // NÃO marca o painel inteiro como read-unsupported só porque esta leitura não
+  // deu resultado: pode ser conta inexistente, erro transitório ou formato de
+  // resposta diferente. Marcar aqui envenenava o painel (via readUnsupported),
+  // fazendo TODA leitura seguinte devolver known:false na hora — por isso a
+  // verificação dava "conta não encontrada" para todo mundo. O readUnsupported
+  // continua respeitado quando vem da configuração (refreshPanelOverrides).
   return { known: false, expireDate: null, password: null, raw: null };
 }
 
