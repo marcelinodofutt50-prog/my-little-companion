@@ -36,7 +36,7 @@ const SERVER_ENV: EnvSpec[] = [
   { name: "YAARSA_V46_ADMIN_KEY", required: true, description: "Yaarsa v4.6 admin key" },
   { name: "LICENSE_ENC_KEY", required: true, description: "Symmetric key for encrypting stored panel credentials" },
   { name: "APK_WORKER_HMAC_SECRET", required: true, description: "HMAC secret used by the APK worker" },
-  { name: "CRON_SECRET", required: true, description: "Bearer token required by scheduled reconciliation endpoints" },
+  { name: "CRON_SECRET", required: false, description: "Segredo dos endpoints de cron (ou use CRON_TRIGGER_TOKEN — basta um dos dois)" },
 ];
 
 let didValidateServer = false;
@@ -58,6 +58,14 @@ export function validateServerEnv(): { ok: boolean; missing: string[] } {
     if (spec.required && (!value || value.trim() === "" || invalidIpSalt)) {
       missing.push(spec.name);
     }
+  }
+
+  // Cron: o cron-auth aceita CRON_SECRET OU CRON_TRIGGER_TOKEN. Só é problema de
+  // verdade se nenhum dos dois existir (aí o pg_cron leva 401 e o corte/renovação
+  // não roda). Antes só CRON_SECRET era exigido, enchendo o log quando a instalação
+  // usa CRON_TRIGGER_TOKEN.
+  if (!process.env.CRON_SECRET?.trim() && !process.env.CRON_TRIGGER_TOKEN?.trim()) {
+    missing.push("CRON_SECRET");
   }
 
   if (missing.length > 0) {
