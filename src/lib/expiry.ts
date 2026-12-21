@@ -38,6 +38,7 @@ type LicenseLike = {
   disabled_at?: string | null;
   suspended_at?: string | null;
   expires_at_before_suspend?: string | null;
+  paid_externally?: boolean | null;
 };
 
 export function licenseKind(l: LicenseLike): LicenseKind {
@@ -69,6 +70,13 @@ export type LicenseExpiryState = {
   /** Mensalidade do servidor (informativo, nunca é o countdown da licença). */
   serverDueAt: string | null;
   serverDaysLeft: number | null;
+  /**
+   * Mensalidade do servidor JÁ venceu: o acesso no painel (BTmob) está cortado
+   * mesmo que a licença continue válida (vitalício). Reflete o corte na hora,
+   * sem esperar o cron diário. Espelha as exclusões do revoke_unpaid_server_licenses
+   * (não vale para trial, paga por fora ou pausada).
+   */
+  serverOverdue: boolean;
   severity: ExpirySeverity;
   /** Severidade só da mensalidade do servidor. */
   serverSeverity: ExpirySeverity;
@@ -101,6 +109,17 @@ export function licenseExpiryState(l: LicenseLike, now = Date.now()): LicenseExp
     : nextServerDueDate(now).toISOString();
   const serverDaysLeft = daysUntil(serverDueAt, now);
 
+  // Mensalidade vencida = acesso do servidor (BTmob) cortado na hora, sem
+  // esperar o cron diário. Mesmas exclusões do corte automático no banco.
+  const serverDueMs = Date.parse(serverDueAt);
+  const serverOverdue =
+    !!l.server_paid_until &&
+    !l.is_trial &&
+    !l.paid_externally &&
+    !l.suspended_at &&
+    Number.isFinite(serverDueMs) &&
+    serverDueMs < now;
+
   // Vitalício: 20 anos no banco — não faz sentido mostrar contador.
   const licenseEnd = l.expires_at ?? null;
   const isEffectivelyLifetime =
@@ -127,6 +146,7 @@ export function licenseExpiryState(l: LicenseLike, now = Date.now()): LicenseExp
       countdownAt: null,
       serverDueAt,
       serverDaysLeft,
+      serverOverdue: false,
       severity: null,
       serverSeverity: null,
       renewalNote:
@@ -143,8 +163,9 @@ export function licenseExpiryState(l: LicenseLike, now = Date.now()): LicenseExp
     countdownAt,
     serverDueAt,
     serverDaysLeft,
+    serverOverdue,
     severity: severityFromDays(daysLeft),
-    serverSeverity: severityFromDays(serverDaysLeft),
+    serverSeverity: serverOverdue ? "critical" : severityFromDays(serverDaysLeft),
     renewalNote,
   };
 }

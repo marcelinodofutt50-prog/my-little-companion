@@ -412,6 +412,11 @@ function DashboardPage() {
   } else if (expiry?.paused) {
     accessTitle = 'Licença pausada'
     accessDetail = 'Abra os detalhes da licença para retomar o acesso.'
+  } else if (expiry?.serverOverdue && currentLicense) {
+    // Mensalidade do servidor vencida: a licença pode ser válida (vitalício),
+    // mas o acesso no painel está cortado. Mostra na hora, sem esperar o cron.
+    accessTitle = planLabel(currentLicense.plan_slug, currentLicense.is_trial)
+    accessDetail = 'Mensalidade do servidor vencida — o acesso no BTmob está cortado. Renove o servidor para voltar.'
   } else if (expiry?.active && currentLicense) {
     accessTitle = planLabel(currentLicense.plan_slug, currentLicense.is_trial)
     if (daysLeft === null) {

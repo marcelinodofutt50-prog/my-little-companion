@@ -89,6 +89,45 @@ describe("licenseExpiryState", () => {
   });
 });
 
+describe("licenseExpiryState — mensalidade vencida (serverOverdue)", () => {
+  const past = "2026-12-10"; // antes de NOW
+  const future = "2027-02-20";
+
+  it("vitalício com mensalidade vencida: serverOverdue true e severidade crítica", () => {
+    const s = licenseExpiryState({ plan_slug: "login-lifetime", expires_at: null, server_paid_until: past }, NOW);
+    expect(s.serverOverdue).toBe(true);
+    expect(s.serverSeverity).toBe("critical");
+  });
+
+  it("mensalidade em dia: serverOverdue false", () => {
+    const s = licenseExpiryState({ plan_slug: "login-lifetime", expires_at: null, server_paid_until: future }, NOW);
+    expect(s.serverOverdue).toBe(false);
+  });
+
+  it("trial não conta como mensalidade vencida", () => {
+    const s = licenseExpiryState({ is_trial: true, server_paid_until: past }, NOW);
+    expect(s.serverOverdue).toBe(false);
+  });
+
+  it("licença paga por fora é isenta (igual ao corte automático)", () => {
+    const s = licenseExpiryState({ plan_slug: "login-lifetime", expires_at: null, server_paid_until: past, paid_externally: true }, NOW);
+    expect(s.serverOverdue).toBe(false);
+  });
+
+  it("pausada não marca overdue (dias congelados)", () => {
+    const s = licenseExpiryState(
+      { plan_slug: "login-30d", expires_at: "2026-12-30T00:00:00Z", expires_at_before_suspend: "2026-12-30T00:00:00Z", suspended_at: "2026-12-15T00:00:00Z", server_paid_until: past },
+      NOW,
+    );
+    expect(s.serverOverdue).toBe(false);
+  });
+
+  it("sem server_paid_until não é overdue", () => {
+    const s = licenseExpiryState({ plan_slug: "login-lifetime", expires_at: null }, NOW);
+    expect(s.serverOverdue).toBe(false);
+  });
+});
+
 describe("remainingUntil", () => {
   it("null = null", () => {
     expect(remainingUntil(null, NOW)).toBeNull();
