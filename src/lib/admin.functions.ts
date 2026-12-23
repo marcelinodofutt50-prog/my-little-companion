@@ -1261,12 +1261,20 @@ export const adminCreateLicenseForClient = createServerFn({ method: "POST" })
           data.planSlug === "login-7d" ? "Login 7 dias"
           : data.planSlug === "login-30d" ? "Login 30 dias"
           : "Login Vitalício";
+        const payLabels: Record<string, string> = { pix: "Pix", cartao: "Cartão", dinheiro: "Dinheiro", outro: "Outro" };
+        const originLabels: Record<string, string> = { site: "Site", whatsapp: "WhatsApp", indicacao: "Indicação", grupo: "Grupo", outro: "Outro" };
+        const fichaParts = [
+          data.paymentMethod ? `Forma: ${payLabels[data.paymentMethod] ?? data.paymentMethod}` : null,
+          data.saleOrigin ? `Origem: ${originLabels[data.saleOrigin] ?? data.saleOrigin}` : null,
+          data.customerContact?.trim() ? `Contato: ${data.customerContact.trim()}` : null,
+        ].filter(Boolean);
+        const saleNote = (fichaParts.length ? fichaParts.join(" · ") + " · " : "") + "Licença manual (ficha do atendimento)";
         await manualSalesClient(supabaseAdmin).from("manual_sales").insert({
           user_id: userId,
           amount: data.amountPaid,
           label: (data.purchaseLabel?.trim() || planLabel).slice(0, 120),
           source: "licenca",
-          note: "Licença manual (ficha do atendimento)",
+          note: saleNote.slice(0, 400),
           created_by: context.userId,
         });
       } catch (saleErr) {

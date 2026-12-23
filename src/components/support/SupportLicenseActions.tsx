@@ -174,6 +174,10 @@ export function SupportLicenseActions({
   const [courtesy, setCourtesy] = useState(false);
   // Ficha do cliente: quanto pagou (entra no Gasto total).
   const [amount, setAmount] = useState<string>("");
+  // Ficha extra (vai pro registro da venda): forma de pagamento, origem e contato.
+  const [payMethod, setPayMethod] = useState<string>("pix");
+  const [saleOrigin, setSaleOrigin] = useState<string>("");
+  const [contact, setContact] = useState<string>("");
   const [licBusy, setLicBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -181,6 +185,9 @@ export function SupportLicenseActions({
     setFile(null);
     setCourtesy(false);
     setAmount("");
+    setPayMethod("pix");
+    setSaleOrigin("");
+    setContact("");
     setPlan("login-30d");
     setCreatePanel("auto");
     if (fileRef.current) fileRef.current.value = "";
@@ -434,6 +441,9 @@ export function SupportLicenseActions({
           amountPaid: courtesy ? 0 : parsedAmount,
           courtesy,
           purchaseLabel: planLabel,
+          ...(payMethod ? { paymentMethod: payMethod as any } : {}),
+          ...(saleOrigin ? { saleOrigin: saleOrigin as any } : {}),
+          ...(contact.trim() ? { customerContact: contact.trim() } : {}),
           ...(createPanel !== "auto" ? { panel: createPanel as any } : {}),
         },
       }));
@@ -813,6 +823,48 @@ export function SupportLicenseActions({
                 ? "Cortesia: não soma no total gasto."
                 : <>Registra <strong className="text-foreground">{planLabel}</strong> e soma no <strong className="text-foreground">Gasto total</strong> do cliente.</>}
             </p>
+          </div>
+
+          {/* Ficha extra: forma de pagamento, origem e contato (vão pro registro da venda) */}
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <Label className="text-xs text-muted-foreground">Forma de pagamento</Label>
+              <select
+                value={payMethod}
+                onChange={(e) => setPayMethod(e.target.value)}
+                className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm"
+              >
+                <option value="pix">Pix</option>
+                <option value="cartao">Cartão</option>
+                <option value="dinheiro">Dinheiro</option>
+                <option value="outro">Outro</option>
+              </select>
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground">Origem da venda</Label>
+              <select
+                value={saleOrigin}
+                onChange={(e) => setSaleOrigin(e.target.value)}
+                className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm"
+              >
+                <option value="">— selecionar —</option>
+                <option value="site">Site</option>
+                <option value="whatsapp">WhatsApp</option>
+                <option value="indicacao">Indicação</option>
+                <option value="grupo">Grupo</option>
+                <option value="outro">Outro</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <Label className="text-xs text-muted-foreground">Contato do cliente (opcional)</Label>
+            <Input
+              type="text"
+              value={contact}
+              onChange={(e) => setContact(e.target.value.slice(0, 60))}
+              placeholder="WhatsApp/telefone — ex.: (11) 99999-9999"
+              className="mt-1"
+            />
           </div>
 
           <div>

@@ -36,6 +36,10 @@ export const CreateLicenseInput = z.object({
   amountPaid: z.number().min(0).max(1_000_000),
   courtesy: z.boolean().optional(),
   purchaseLabel: z.string().trim().max(120).optional(),
+  // Campos extras da ficha (opcionais) — vão para o registro da venda (note).
+  paymentMethod: z.enum(["pix", "cartao", "dinheiro", "outro"]).optional(),
+  saleOrigin: z.enum(["site", "whatsapp", "indicacao", "grupo", "outro"]).optional(),
+  customerContact: z.string().trim().max(60).optional(),
 });
 
 export const RegisterLegacyInput = z.object({

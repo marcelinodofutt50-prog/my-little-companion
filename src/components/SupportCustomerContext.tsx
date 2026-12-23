@@ -38,21 +38,21 @@ function Chip({
 }) {
   const cls =
     tone === "good"
-      ? "border-neon/40 bg-neon/5 text-neon"
+      ? "border-neon/40 bg-neon/10 text-neon"
       : tone === "warn"
-        ? "border-amber-500/40 bg-amber-500/5 text-amber-500"
+        ? "border-amber-500/40 bg-amber-500/10 text-amber-500"
         : tone === "bad"
-          ? "border-destructive/40 bg-destructive/5 text-destructive"
-          : "border-border/50 bg-background/40 text-muted-foreground";
+          ? "border-destructive/40 bg-destructive/10 text-destructive"
+          : "border-border/50 bg-card/70 text-foreground/80";
   return (
     <span
       title={title ?? label}
-      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 ${cls}`}
+      className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 shadow-sm ${cls}`}
     >
-      <Icon className="h-3.5 w-3.5 shrink-0 opacity-70" />
+      <Icon className="h-4 w-4 shrink-0 opacity-70" />
       <span className="flex flex-col leading-tight">
-        <span className="font-mono text-[9px] uppercase tracking-widest opacity-55">{label}</span>
-        <span className="font-mono text-sm font-bold leading-none tabular-nums">{value}</span>
+        <span className="text-[9px] font-medium uppercase tracking-wider opacity-60">{label}</span>
+        <span className="text-sm font-bold leading-none tabular-nums">{value}</span>
       </span>
     </span>
   );
@@ -135,7 +135,7 @@ export function SupportCustomerContext({
     : "";
 
   return (
-    <div className="flex flex-col gap-1.5 border-b border-border/40 bg-background/20 px-3 py-1.5 sm:px-4">
+    <div className="flex flex-col gap-2 border-b border-border/40 bg-gradient-to-b from-background/30 to-background/10 px-3 py-2.5 sm:px-4">
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -167,7 +167,7 @@ export function SupportCustomerContext({
       </div>
 
         {open && (
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             {loading && !data && (
               <span className="font-mono text-[10px] text-muted-foreground">carregando ficha...</span>
             )}
