@@ -439,7 +439,7 @@ export const sendMessage = createServerFn({ method: "POST" })
     // Load thread once; validate access and closed-state.
     const fetchThread = async (client: any) => client
       .from("support_threads")
-      .select("id, user_id, status")
+      .select("id, user_id, status, assigned_to, assigned_name, assigned_at, last_customer_message_at, last_staff_message_at")
       .eq("id", data.threadId)
       .maybeSingle();
 
@@ -524,6 +524,29 @@ export const sendMessage = createServerFn({ method: "POST" })
       }
     }
 
+
+    // Posse do atendimento: quem assume vira dono e só ele responde. Outro
+    // atendente só entra se o cliente estiver aguardando e o dono sumir por
+    // alguns minutos; admin intervém sempre. Trava no servidor (não só na UI).
+    let takeoverTo: string | null = null;
+    if (isStaff) {
+      const { evaluateTicketPost } = await import("./ticket-ownership");
+      const decision = evaluateTicketPost(
+        {
+          assignedTo: (thread as any).assigned_to ?? null,
+          assignedName: (thread as any).assigned_name ?? null,
+          assignedAt: (thread as any).assigned_at ?? null,
+          lastCustomerAt: (thread as any).last_customer_message_at ?? null,
+          lastStaffAt: (thread as any).last_staff_message_at ?? null,
+        },
+        { userId: context.userId, isAdmin: isAdminRole },
+        Date.now(),
+      );
+      if (!decision.allowed) throw new Error(decision.reason);
+      if (decision.takeover && (thread as any).assigned_to !== context.userId) {
+        takeoverTo = context.userId;
+      }
+    }
 
     let url: string | null = null;
     if (data.attachmentPath) {
@@ -630,6 +653,20 @@ export const sendMessage = createServerFn({ method: "POST" })
       msg = final;
     }
     
+    // Se este envio assumiu o ticket (estava livre, era admin, ou o dono sumiu),
+    // grava o novo responsável. Best-effort: a mensagem já foi enviada.
+    if (takeoverTo && msg) {
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        await supabaseAdmin
+          .from("support_threads")
+          .update({ assigned_to: takeoverTo, assigned_name: staffIdentity.name, assigned_at: new Date().toISOString() })
+          .eq("id", effectiveThreadId);
+      } catch (e) {
+        console.error("[sendMessage] takeover reassign falhou:", e);
+      }
+    }
+
     // Aprendizado: a resposta humana da equipe ensina o robô a resolver casos parecidos.
     if (isStaff && data.body && msg) {
       const { learnFromStaffReply } = await import("./support-learning.server");
