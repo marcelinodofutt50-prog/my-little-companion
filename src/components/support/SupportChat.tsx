@@ -1134,8 +1134,8 @@ export function SupportChat({
     author === "system"
       ? "bg-cyan/10 border border-cyan/40 text-cyan"
       : author === "me"
-        ? "bg-primary text-primary-foreground"
-        : "bg-muted/70 border border-border/40";
+        ? "bg-gradient-to-br from-primary to-primary/85 text-primary-foreground shadow-md shadow-primary/20"
+        : "bg-muted/80 border border-border/40 shadow-sm";
 
   return (
     <div
@@ -1665,7 +1665,7 @@ export function SupportChat({
             )}
           </div>
         )}
-        <div className="flex items-end gap-2">
+        <div className="flex items-end gap-1.5 rounded-2xl border border-border/50 bg-background/40 px-1.5 py-1.5 shadow-sm transition-colors focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/25">
           <input
             type="file"
             ref={fileRef}
@@ -1722,7 +1722,7 @@ export function SupportChat({
             }}
             rows={1}
             placeholder={composerLocked ? `Assumido por ${ownerName}` : canTakeover ? "Clique em Assumir para responder" : "Escreva sua mensagem…"}
-            className="w-full min-h-[44px] max-h-[200px] resize-none overflow-y-auto bg-background/40 text-sm leading-relaxed disabled:cursor-not-allowed disabled:opacity-60"
+            className="w-full min-h-[44px] max-h-[200px] resize-none overflow-y-auto border-0 bg-transparent px-2 text-[15px] leading-relaxed shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-60"
           />
           {body.length > MAX_BODY - 500 && (
             <span
@@ -1735,7 +1735,7 @@ export function SupportChat({
           )}
           </div>
 
-          <Button type="submit" size="icon" aria-label="Enviar mensagem" disabled={!body.trim() || uploading || notOwner}>
+          <Button type="submit" size="icon" aria-label="Enviar mensagem" className="rounded-xl shadow-md shadow-primary/20" disabled={!body.trim() || uploading || notOwner}>
             <Send className="h-4 w-4" />
           </Button>
         </div>

@@ -677,9 +677,9 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
         {selectedThread ? (
           <>
             {/* Header do Chat */}
-            <div className="p-3 sm:p-4 border-b border-border/40 bg-background/60 backdrop-blur-md z-10">
+            <div className="p-3 sm:p-4 border-b border-border/40 bg-gradient-to-r from-primary/[0.07] via-background/70 to-background/40 backdrop-blur-md z-10">
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 @3xl:flex @3xl:items-center @3xl:justify-between">
-                <div className="flex min-w-0 items-start gap-2">
+                <div className="flex min-w-0 items-center gap-3">
                   <Button
                     size="icon"
                     variant="ghost"
@@ -691,18 +691,18 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
                   </Button>
                   <div
                     className={cn(
-                      "relative hidden h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold uppercase ring-1 sm:flex",
+                      "relative hidden h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-base font-bold uppercase shadow-lg sm:flex",
                       selectedThread.status === "closed"
-                        ? "bg-muted/40 text-muted-foreground ring-border/50"
-                        : "bg-primary/15 text-primary ring-primary/25",
+                        ? "bg-muted/40 text-muted-foreground ring-1 ring-border/50"
+                        : "bg-gradient-to-br from-primary/40 to-primary/10 text-primary ring-1 ring-primary/30 shadow-primary/20",
                     )}
                     title={selectedThread.status === "closed" ? "Ticket encerrado" : "Ticket aberto"}
                   >
                     {(selectedThread.profile?.display_name || selectedThread.profile?.email || "?").charAt(0)}
                     <span
                       className={cn(
-                        "absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-background",
-                        selectedThread.status === "closed" ? "bg-muted-foreground" : "bg-primary",
+                        "absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full ring-2 ring-background",
+                        selectedThread.status === "closed" ? "bg-muted-foreground" : "bg-emerald-500 shadow-[0_0_8px] shadow-emerald-500/60",
                       )}
                     />
                   </div>
@@ -712,14 +712,16 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
                     {selectedThread.priority === "alta" && <Badge className="shrink-0 bg-amber-500/20 text-amber-500 border-amber-500/40">ALTA</Badge>}
                     {selectedThread.priority === "critica" && <Badge variant="destructive" className="shrink-0">CRÍTICA</Badge>}
                   </h3>
-                  <p className="text-xs text-muted-foreground flex items-center gap-2 min-w-0">
-                    <User className="h-3 w-3 shrink-0" /> <span className="truncate">{selectedThread.profile?.email}</span>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+                    <span className="inline-flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+                      <User className="h-3 w-3 shrink-0" /> <span className="truncate">{selectedThread.profile?.email}</span>
+                    </span>
                     {selectedThread.assigned_name && (
-                      <span className="hidden sm:flex items-center gap-1 text-primary/80 truncate">
-                        • Assumido por {selectedThread.assigned_name}
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+                        <ShieldCheck className="h-2.5 w-2.5" /> {selectedThread.assigned_name}
                       </span>
                     )}
-                  </p>
+                  </div>
                   </div>
                 </div>
                 <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-2 @3xl:col-span-1 @3xl:flex-nowrap">
@@ -730,7 +732,7 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
                       <Button
                         size="sm"
                         disabled={ticketBusy === selectedThread.id}
-                        className="h-7 gap-1.5 rounded-none border-0 bg-neon px-2.5 font-mono text-[10px] uppercase tracking-wider text-neon-foreground hover:bg-neon/80"
+                        className="h-7 gap-1.5 rounded-md border-0 bg-neon px-2.5 font-mono text-[10px] uppercase tracking-wider text-neon-foreground hover:bg-neon/80"
                         onClick={() => handleAssume(selectedThread.id)}
                       >
                         <ShieldCheck className="h-3 w-3" /> Assumir
@@ -741,7 +743,7 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
                       size="sm"
                       variant="destructive"
                       disabled={ticketBusy === selectedThread.id || selectedThread.status === "closed"}
-                      className="h-7 gap-1.5 rounded-none border-0 bg-destructive px-2.5 font-mono text-[10px] uppercase tracking-wider text-destructive-foreground hover:bg-destructive/90"
+                      className="h-7 gap-1.5 rounded-md border-0 bg-destructive px-2.5 font-mono text-[10px] uppercase tracking-wider text-destructive-foreground hover:bg-destructive/90"
                       onClick={() => handleClose(selectedThread.id)}
                     >
                       Encerrar
