@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { adminCustomer360 } from "@/lib/admin.functions";
@@ -73,12 +73,23 @@ export function SupportCustomerContext({
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(true);
 
-  // No celular a conversa tem que ser a estrela: a ficha de contexto começa
-  // recolhida pra não espremer as mensagens. O atendente abre quando quiser.
+  // Ao abrir um ticket, o contexto aparece por ~10s e depois minimiza sozinho,
+  // pra dar espaço às mensagens sem esconder a info logo de cara. No celular já
+  // começa recolhido. Se o atendente mexer no toggle, respeita a escolha dele.
   const isMobile = useIsMobile();
+  const userToggledRef = useRef(false);
   useEffect(() => {
-    if (isMobile) setOpen(false);
-  }, [isMobile]);
+    userToggledRef.current = false;
+    if (isMobile) {
+      setOpen(false);
+      return;
+    }
+    setOpen(true);
+    const t = window.setTimeout(() => {
+      if (!userToggledRef.current) setOpen(false);
+    }, 10000);
+    return () => window.clearTimeout(t);
+  }, [userId, isMobile]);
 
   const fetchData = async (force = false) => {
     if (!force && ctxCache.has(userId)) {
@@ -139,7 +150,7 @@ export function SupportCustomerContext({
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => { userToggledRef.current = true; setOpen((o) => !o); }}
           className="inline-flex items-center gap-1 rounded px-1 py-0.5 font-mono text-[9px] uppercase tracking-wider text-muted-foreground hover:text-foreground"
         >
           {open ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
