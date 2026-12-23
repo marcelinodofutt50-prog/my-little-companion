@@ -47,9 +47,9 @@ function Chip({
   return (
     <span
       title={title ?? label}
-      className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 ${cls}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 ${cls}`}
     >
-      <Icon className="h-4 w-4 shrink-0 opacity-70" />
+      <Icon className="h-3.5 w-3.5 shrink-0 opacity-70" />
       <span className="flex flex-col leading-tight">
         <span className="font-mono text-[9px] uppercase tracking-widest opacity-55">{label}</span>
         <span className="font-mono text-sm font-bold leading-none tabular-nums">{value}</span>
@@ -135,8 +135,8 @@ export function SupportCustomerContext({
     : "";
 
   return (
-    <div className="flex flex-col gap-2 border-b border-border/40 bg-background/20 px-3 py-2 sm:px-4">
-      <div className="flex items-center justify-between gap-2">
+    <div className="flex flex-col gap-1.5 border-b border-border/40 bg-background/20 px-3 py-1.5 sm:px-4">
+      <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
@@ -167,7 +167,7 @@ export function SupportCustomerContext({
       </div>
 
         {open && (
-          <div className="flex flex-wrap items-center justify-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {loading && !data && (
               <span className="font-mono text-[10px] text-muted-foreground">carregando ficha...</span>
             )}
