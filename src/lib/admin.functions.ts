@@ -437,18 +437,51 @@ export const adminAssumeThread = createServerFn({ method: "POST" })
     }
 
     const { data: me } = await supabaseAdmin
-      .from("profiles").select("full_name,email").eq("id", context.userId).maybeSingle();
-    const name = (me?.full_name?.trim() || me?.email?.split("@")[0] || "Suporte");
-    // Compare-and-set: só assume se a conversa ainda não tem atendente (ou já
-    // é minha). Dois atendentes clicando juntos não se sobrescrevem.
-    const { data: updated, error: upErr } = await supabaseAdmin.from("support_threads").update({
+      .from("profiles").select("full_name,email,display_name,metadata").eq("id", context.userId).maybeSingle();
+    const meMeta: any = (me as any)?.metadata ?? {};
+    // Mesmo nome que o envio de mensagem grava (apelido primeiro), para o
+    // responsável não aparecer com nomes diferentes conforme o jeito de assumir.
+    const name = (meMeta.nickname || (me as any)?.display_name || me?.full_name?.trim() || me?.email?.split("@")[0] || "Suporte");
+
+    // Posse: mesma regra do envio (ticket-ownership). Livre ou já meu: sempre.
+    // De outro atendente: só se o cliente estiver aguardando e o dono sumir por
+    // alguns minutos, ou se eu for admin. Antes, o botão "Assumir" recusava
+    // qualquer ticket de outro — mesmo quando a regra já permitia assumir.
+    const { data: cur } = await supabaseAdmin
+      .from("support_threads")
+      .select("assigned_to, assigned_name, assigned_at, last_customer_message_at, last_staff_message_at")
+      .eq("id", data.threadId)
+      .maybeSingle();
+    if (!cur) throw new Error("Conversa não encontrada.");
+    const currentOwner: string | null = (cur as any).assigned_to ?? null;
+    const isMine = currentOwner === context.userId;
+    const { isAdmin } = await (await import("@/lib/roles.server")).resolveRoles(context);
+    const { evaluateTicketPost } = await import("./ticket-ownership");
+    const decision = evaluateTicketPost(
+      {
+        assignedTo: currentOwner,
+        assignedName: (cur as any).assigned_name ?? null,
+        assignedAt: (cur as any).assigned_at ?? null,
+        lastCustomerAt: (cur as any).last_customer_message_at ?? null,
+        lastStaffAt: (cur as any).last_staff_message_at ?? null,
+      },
+      { userId: context.userId, isAdmin },
+      Date.now(),
+    );
+    if (!decision.allowed && !isMine) {
+      throw new Error(decision.reason || `Esta conversa já está com ${(cur as any).assigned_name || "outro atendente"}.`);
+    }
+
+    // Compare-and-set no DONO ATUAL: dois atendentes clicando juntos não se
+    // sobrescrevem — quem gravar primeiro vence, o outro recebe o aviso.
+    let upd = supabaseAdmin.from("support_threads").update({
       status: "assigned",
       assigned_to: context.userId,
       assigned_name: name,
       assigned_at: new Date().toISOString(),
-    }).eq("id", data.threadId)
-      .or(`assigned_to.is.null,assigned_to.eq.${context.userId}`)
-      .select("id, assigned_name");
+    }).eq("id", data.threadId);
+    upd = currentOwner === null ? upd.is("assigned_to", null) : upd.eq("assigned_to", currentOwner);
+    const { data: updated, error: upErr } = await upd.select("id, assigned_name");
     if (upErr) throw new Error(`Não foi possível assumir a conversa: ${upErr.message}`);
     if (!updated || updated.length === 0) {
       const { data: current } = await supabaseAdmin
@@ -481,8 +514,38 @@ export const adminCloseThread = createServerFn({ method: "POST" })
     await assertStaff(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: me } = await supabaseAdmin
-      .from("profiles").select("full_name,email").eq("id", context.userId).maybeSingle();
-    const name = (me?.full_name?.trim() || me?.email?.split("@")[0] || "Suporte");
+      .from("profiles").select("full_name,email,display_name,metadata").eq("id", context.userId).maybeSingle();
+    const meMeta: any = (me as any)?.metadata ?? {};
+    const name = (meMeta.nickname || (me as any)?.display_name || me?.full_name?.trim() || me?.email?.split("@")[0] || "Suporte");
+
+    // Posse: só encerra quem pode atuar no ticket — dono, ticket livre, dono
+    // inativo (regra), ou admin. Antes, qualquer staff encerrava o de qualquer um.
+    const { data: curT } = await supabaseAdmin
+      .from("support_threads")
+      .select("assigned_to, assigned_name, assigned_at, last_customer_message_at, last_staff_message_at")
+      .eq("id", data.threadId)
+      .maybeSingle();
+    if (!curT) throw new Error("Conversa não encontrada.");
+    const closeIsMine = ((curT as any).assigned_to ?? null) === context.userId;
+    const { isAdmin: closeIsAdmin } = await (await import("@/lib/roles.server")).resolveRoles(context);
+    const { evaluateTicketPost: evalClose } = await import("./ticket-ownership");
+    const closeDecision = evalClose(
+      {
+        assignedTo: (curT as any).assigned_to ?? null,
+        assignedName: (curT as any).assigned_name ?? null,
+        assignedAt: (curT as any).assigned_at ?? null,
+        lastCustomerAt: (curT as any).last_customer_message_at ?? null,
+        lastStaffAt: (curT as any).last_staff_message_at ?? null,
+      },
+      { userId: context.userId, isAdmin: closeIsAdmin },
+      Date.now(),
+    );
+    if (!closeDecision.allowed && !closeIsMine) {
+      throw new Error(
+        `Este atendimento está com ${(curT as any).assigned_name || "outro atendente"}. Só o responsável ou um admin pode encerrar.`,
+      );
+    }
+
     const { error: upErr } = await supabaseAdmin.from("support_threads").update({
       status: "closed",
       closed_at: new Date().toISOString(),
@@ -1081,6 +1144,12 @@ export const adminCreateLicenseForClient = createServerFn({ method: "POST" })
       await assertStaff(context);
       await assertFreshMfa(context); // emitir licença = destrutivo: 2FA fresco
 
+      // Ficha do cliente obrigatória: sem valor pago (e sem marcar cortesia) não
+      // emite. Isso garante que o "Gasto total" do cliente fique sempre certo.
+      if (!data.courtesy && (!data.amountPaid || data.amountPaid <= 0)) {
+        throw new Error("Preencha a ficha do cliente: informe o valor pago (ou marque cortesia) para emitir a licença.");
+      }
+
     // Verificação de Cota para Staff (Moderadores) - Admins ignoram
     const { isAdmin } = await (await import("@/lib/roles.server")).resolveRoles(context);
     if (!isAdmin) {
@@ -1180,7 +1249,27 @@ export const adminCreateLicenseForClient = createServerFn({ method: "POST" })
       console.warn("[quota] falha ao registrar license_generation_logs", logErr);
     }
 
-
+    // Ficha → Gasto total: registra a venda manual com o valor pago. Cortesia
+    // (valor 0) não soma. Best-effort: a licença já foi emitida; se falhar aqui,
+    // o staff pode lançar a venda na ficha. Não derruba a emissão.
+    if (!data.courtesy && data.amountPaid > 0) {
+      try {
+        const planLabel =
+          data.planSlug === "login-7d" ? "Login 7 dias"
+          : data.planSlug === "login-30d" ? "Login 30 dias"
+          : "Login Vitalício";
+        await manualSalesClient(supabaseAdmin).from("manual_sales").insert({
+          user_id: userId,
+          amount: data.amountPaid,
+          label: (data.purchaseLabel?.trim() || planLabel).slice(0, 120),
+          source: "licenca",
+          note: "Licença manual (ficha do atendimento)",
+          created_by: context.userId,
+        });
+      } catch (saleErr) {
+        console.error("[createLicense] falha ao registrar venda manual (gasto total):", saleErr);
+      }
+    }
 
     if (data.postToThreadId) {
       const body =

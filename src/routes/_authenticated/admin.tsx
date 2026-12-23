@@ -4254,8 +4254,14 @@ function IssueLicensePanel({
   const [fee, setFee] = useState<string>("250");
   const [customExpire, setCustomExpire] = useState<string>("");
   const [postToThread, setPostToThread] = useState<boolean>(!!initialThreadId);
+  // Ficha do cliente: valor pago (entra no Gasto total) ou cortesia.
+  const [amount, setAmount] = useState<string>("");
+  const [courtesy, setCourtesy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<any>(null);
+  const parsedAmount = Number((amount || "").trim().replace(",", "."));
+  const amountValid = courtesy || (Number.isFinite(parsedAmount) && parsedAmount > 0);
+  const planPurchaseLabel = plan === "login-7d" ? "Semanal" : plan === "login-30d" ? "Mensal" : "Vitalício";
 
   const quotaFn = useServerFn(getMyQuota);
   const [quota, setQuota] = useState<any>(null);
@@ -4281,6 +4287,7 @@ function IssueLicensePanel({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!email.trim()) return toast.error("Informe o email do cliente");
+    if (!amountValid) return toast.error("Preencha a ficha: informe o valor pago (ou marque cortesia).");
     setBusy(true);
     setResult(null);
     try {
@@ -4293,6 +4300,9 @@ function IssueLicensePanel({
           customExpireDate: customExpire || undefined,
           legacyServerFeeBrl: isLegacy ? Number(fee) || 250 : undefined,
           postToThreadId: postToThread && initialThreadId ? initialThreadId : undefined,
+          amountPaid: courtesy ? 0 : parsedAmount,
+          courtesy,
+          purchaseLabel: planPurchaseLabel,
         },
       }));
       setResult(r);
@@ -4402,6 +4412,33 @@ function IssueLicensePanel({
             onChange={(e) => setFee(e.target.value)}
           />
         </label>
+
+        {/* Ficha do cliente: valor pago → Gasto total */}
+        <label className="md:col-span-2">
+          <span className="mb-1 block font-mono text-[10px] uppercase text-muted-foreground">
+            Valor pago (R$) · ficha do cliente
+          </span>
+          <Input
+            type="text"
+            inputMode="decimal"
+            value={courtesy ? "" : amount}
+            disabled={courtesy}
+            onChange={(e) => setAmount(e.target.value.replace(/[^\d.,]/g, ""))}
+            placeholder={courtesy ? "Cortesia (R$ 0)" : "ex.: 29,90"}
+          />
+          <span className="mt-1 block text-[10px] text-muted-foreground">
+            {courtesy ? "Cortesia: não soma no total gasto." : "Soma no Gasto total do cliente."}
+          </span>
+        </label>
+        <label className="md:col-span-2 flex items-center gap-2 rounded border border-border/40 bg-background/40 px-3 py-2">
+          <input
+            type="checkbox"
+            checked={courtesy}
+            onChange={(e) => setCourtesy(e.target.checked)}
+          />
+          <span className="font-mono text-xs uppercase">Cortesia (liberação sem pagamento)</span>
+        </label>
+
         {initialThreadId && (
           <label className="md:col-span-2 flex items-center gap-2 rounded border border-violet/30 bg-violet/5 px-3 py-2">
             <input
@@ -4415,7 +4452,7 @@ function IssueLicensePanel({
         <div className="md:col-span-2">
           <Button
             type="submit"
-            disabled={busy}
+            disabled={busy || !amountValid}
             className="glow-neon font-mono uppercase tracking-wider"
           >
             {busy ? (

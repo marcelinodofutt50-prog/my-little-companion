@@ -50,6 +50,7 @@ import {
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { adminReplaceUserTrial, adminCreateLicenseForClient, adminHealUserLogins, adminHealLicenseLogin } from "@/lib/admin.functions";
 import { adminAttachReceiptForUser } from "@/lib/purchase-evidence.functions";
@@ -171,16 +172,24 @@ export function SupportLicenseActions({
   const [maint, setMaint] = useState<Record<string, boolean>>({});
   const [file, setFile] = useState<File | null>(null);
   const [courtesy, setCourtesy] = useState(false);
+  // Ficha do cliente: quanto pagou (entra no Gasto total).
+  const [amount, setAmount] = useState<string>("");
   const [licBusy, setLicBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const resetLicense = () => {
     setFile(null);
     setCourtesy(false);
+    setAmount("");
     setPlan("login-30d");
     setCreatePanel("auto");
     if (fileRef.current) fileRef.current.value = "";
   };
+
+  // Aceita "150", "150.50" e "150,50" (vírgula pt-BR).
+  const parsedAmount = Number((amount || "").trim().replace(",", "."));
+  const amountValid = courtesy || (Number.isFinite(parsedAmount) && parsedAmount > 0);
+  const planLabel = PLANS.find((p) => p.slug === plan)?.label ?? plan;
 
   const doRecreateTrial = async () => {
     setTrialBusy(true);
@@ -397,7 +406,7 @@ export function SupportLicenseActions({
     if (f) setCourtesy(false);
   };
 
-  const canEmit = (!!file || courtesy) && !licBusy;
+  const canEmit = (!!file || courtesy) && !licBusy && amountValid;
 
   const doAddLicense = async () => {
     if (!email) {
@@ -405,6 +414,10 @@ export function SupportLicenseActions({
       return;
     }
     if (!file && !courtesy) return;
+    if (!amountValid) {
+      toast.error("Preencha a ficha: informe o valor pago (ou marque cortesia).");
+      return;
+    }
     setLicBusy(true);
     try {
       // 1) Anexa o comprovante primeiro (se houver). Assim não dá pra esquecer.
@@ -418,6 +431,9 @@ export function SupportLicenseActions({
           userEmail: email,
           planSlug: plan as any,
           postToThreadId: threadId,
+          amountPaid: courtesy ? 0 : parsedAmount,
+          courtesy,
+          purchaseLabel: planLabel,
           ...(createPanel !== "auto" ? { panel: createPanel as any } : {}),
         },
       }));
@@ -712,7 +728,7 @@ export function SupportLicenseActions({
           if (!o) resetLicense();
         }}
       >
-        <DialogContent className="max-w-md max-h-[88vh] overflow-y-auto">
+        <DialogContent className="max-w-md max-h-[88vh] gap-3 p-5 overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Adicionar licença</DialogTitle>
             <DialogDescription>
@@ -775,6 +791,28 @@ export function SupportLicenseActions({
               />
               <span>É liberação sem pagamento (cortesia / sem comprovante).</span>
             </label>
+          </div>
+
+          {/* Ficha do cliente: valor pago → entra no Gasto total */}
+          <div className="rounded-lg border border-border bg-muted/30 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <Label className="text-xs font-semibold text-foreground">Valor pago (R$)</Label>
+              <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Ficha do cliente</span>
+            </div>
+            <Input
+              type="text"
+              inputMode="decimal"
+              value={courtesy ? "" : amount}
+              disabled={courtesy}
+              onChange={(e) => setAmount(e.target.value.replace(/[^\d.,]/g, ""))}
+              placeholder={courtesy ? "Cortesia (R$ 0)" : "ex.: 29,90"}
+              className="mt-2 font-mono"
+            />
+            <p className="mt-1.5 text-[11px] text-muted-foreground">
+              {courtesy
+                ? "Cortesia: não soma no total gasto."
+                : <>Registra <strong className="text-foreground">{planLabel}</strong> e soma no <strong className="text-foreground">Gasto total</strong> do cliente.</>}
+            </p>
           </div>
 
           <div>

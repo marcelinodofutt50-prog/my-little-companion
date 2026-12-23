@@ -31,6 +31,11 @@ export const CreateLicenseInput = z.object({
   customExpireDate: z.string().optional(),
   legacyServerFeeBrl: z.number().positive().max(10000).optional(),
   postToThreadId: z.string().uuid().optional(),
+  // Ficha do cliente (obrigatória): quanto pagou e o que comprou. Alimenta o
+  // "Gasto total" (manual_sales). courtesy = liberação sem pagamento (valor 0).
+  amountPaid: z.number().min(0).max(1_000_000),
+  courtesy: z.boolean().optional(),
+  purchaseLabel: z.string().trim().max(120).optional(),
 });
 
 export const RegisterLegacyInput = z.object({

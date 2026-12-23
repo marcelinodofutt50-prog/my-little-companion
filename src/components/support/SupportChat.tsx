@@ -425,6 +425,9 @@ export function SupportChat({
   const composerLocked = ownershipView?.status === "locked";
   // Posso assumir = dono inativo com cliente aguardando (botão "acende").
   const canTakeover = ownershipView?.status === "takeover";
+  // Não sou o dono (travado OU posso assumir): em ambos o campo fica desabilitado
+  // e a resposta começa pelo botão "Assumir". Dono/livre: campo liberado.
+  const notOwner = composerLocked || canTakeover;
   const ownerName = ownershipView?.ownerName || "outro atendente";
   const [msgs, setMsgs] = useState<SupportMessage[]>([]);
   const [pending, setPending] = useState<PendingMsg[]>([]);
@@ -975,11 +978,13 @@ export function SupportChat({
     meta?: { name?: string; previewUrl?: string; voiceRecording?: boolean },
   ) => {
     if (!isActiveConversation()) return;
-    // Defesa no cliente: se o atendimento está com outro atendente e ainda não
-    // posso assumir, nem tento enviar (o servidor também bloqueia).
-    if (composerLocked) {
+    // Defesa no cliente: só o dono responde. Travado = ainda não posso assumir;
+    // "pode assumir" = clique em Assumir primeiro (o servidor também bloqueia).
+    if (notOwner) {
       toast.error(
-        `Este atendimento está com ${ownerName}. Você poderá assumir quando o cliente estiver aguardando e ${ownerName} não responder por alguns minutos.`,
+        canTakeover
+          ? `Clique em "Assumir" para responder — este atendimento está com ${ownerName}.`
+          : `Este atendimento está com ${ownerName}. Você poderá assumir quando o cliente estiver aguardando e ${ownerName} não responder por alguns minutos.`,
       );
       return;
     }
@@ -1229,7 +1234,7 @@ export function SupportChat({
           setAtBottom(bottom);
           if (bottom) setUnseen(0);
         }}
-        className="chat-canvas flex-1 overflow-y-auto px-3 sm:px-4 py-4 space-y-4"
+        className="chat-canvas flex-1 overflow-y-auto px-3 sm:px-4 py-3 space-y-2.5"
       >
         {hasMore && (
           <Button
@@ -1588,7 +1593,7 @@ export function SupportChat({
             )}
           </div>
         )}
-        {(composerExtras || isAdmin) && !composerLocked && isMobile && (
+        {(composerExtras || isAdmin) && !notOwner && isMobile && (
           <button
             type="button"
             onClick={() => setComposerToolsOpen((v) => !v)}
@@ -1599,7 +1604,7 @@ export function SupportChat({
             {composerToolsOpen ? "Ocultar ferramentas" : "Respostas rápidas e IA"}
           </button>
         )}
-        {(composerExtras || isAdmin) && !composerLocked && (!isMobile || composerToolsOpen) && (
+        {(composerExtras || isAdmin) && !notOwner && (!isMobile || composerToolsOpen) && (
           <div className="mb-2 flex flex-wrap items-center gap-2">
             {composerExtras}
             {isAdmin && (
@@ -1709,19 +1714,19 @@ export function SupportChat({
             type="button"
             variant="ghost"
             size="icon"
-            disabled={uploading || composerLocked}
+            disabled={uploading || notOwner}
             aria-label="Anexar arquivo"
             onClick={() => fileRef.current?.click()}
           >
             {uploading ? <Loader2 className="animate-spin h-4 w-4" /> : <Paperclip className="h-4 w-4" />}
           </Button>
-          <SupportVoiceRecorder key={draftKey} disabled={uploading || composerLocked} onSend={(file) => uploadAndSend(file, true)} />
+          <SupportVoiceRecorder key={draftKey} disabled={uploading || notOwner} onSend={(file) => uploadAndSend(file, true)} />
           <div className="flex-1 min-w-0 relative">
           <Textarea
             ref={textRef}
             aria-label="Mensagem para o suporte"
             value={body}
-            disabled={composerLocked}
+            disabled={notOwner}
             maxLength={MAX_BODY}
             onChange={(e) => { bodyRef.current = e.target.value.slice(0, MAX_BODY); setBody(bodyRef.current); notifyTyping(); }}
             onPaste={(e) => {
@@ -1749,7 +1754,7 @@ export function SupportChat({
 
             }}
             rows={1}
-            placeholder={composerLocked ? `Assumido por ${ownerName}` : "Escreva sua mensagem…"}
+            placeholder={composerLocked ? `Assumido por ${ownerName}` : canTakeover ? "Clique em Assumir para responder" : "Escreva sua mensagem…"}
             className="w-full min-h-[44px] max-h-[200px] resize-none overflow-y-auto bg-background/40 text-sm leading-relaxed disabled:cursor-not-allowed disabled:opacity-60"
           />
           {body.length > MAX_BODY - 500 && (
@@ -1763,7 +1768,7 @@ export function SupportChat({
           )}
           </div>
 
-          <Button type="submit" size="icon" aria-label="Enviar mensagem" disabled={!body.trim() || uploading || composerLocked}>
+          <Button type="submit" size="icon" aria-label="Enviar mensagem" disabled={!body.trim() || uploading || notOwner}>
             <Send className="h-4 w-4" />
           </Button>
         </div>
