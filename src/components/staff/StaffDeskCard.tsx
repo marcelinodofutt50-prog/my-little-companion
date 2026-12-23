@@ -36,28 +36,28 @@ export function StaffDeskCard() {
     ["pricing", "Preços", Tag],
   ];
   return (
-    <section className="mb-6 rounded-2xl border border-primary/20 bg-card/60 p-4 shadow-lg shadow-black/20 ring-1 ring-white/5">
+    <section className="mb-6 overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-b from-card/75 to-card/40 p-4 shadow-xl shadow-black/30 ring-1 ring-white/5">
       <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between gap-3 text-left">
         <span className="flex items-center gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary ring-1 ring-primary/25">
-            <Headset className="h-4 w-4" />
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/35 to-primary/10 text-primary ring-1 ring-primary/30 shadow-lg shadow-primary/20">
+            <Headset className="h-5 w-5" />
           </span>
           <span className="flex flex-col">
-            <span className="text-sm font-semibold leading-tight">Central da equipe</span>
+            <span className="text-base font-bold leading-tight">Central da equipe</span>
             <span className="text-[11px] text-muted-foreground">Atendimento, clientes e licenças</span>
           </span>
         </span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
-        <div className="mt-4 flex flex-col gap-4 md:flex-row">
+        <div className="mt-4 flex flex-col gap-4 border-t border-border/30 pt-4 md:flex-row">
           {/* Navegação lateral: no desktop fica de lado (coluna estreita); no mobile
               vira uma faixa horizontal rolável no topo, pra não cortar em celular. */}
-          <nav className="flex gap-1 overflow-x-auto rounded-xl border border-border/40 bg-muted/20 p-1.5 md:w-48 md:shrink-0 md:flex-col md:overflow-visible">
+          <nav className="flex gap-1 overflow-x-auto rounded-xl border border-border/40 bg-background/30 p-2 md:w-52 md:shrink-0 md:flex-col md:overflow-visible">
             {tabs.map(([id, label, Icon]) => (
               <button key={id} type="button" onClick={() => setTab(id)}
-                className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-medium transition-all md:w-full ${tab === id ? "bg-primary text-primary-foreground shadow-sm shadow-primary/30" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"}`}>
-                <Icon className="h-4 w-4 shrink-0" />{label}
+                className={`group flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2.5 text-xs font-semibold transition-all md:w-full ${tab === id ? "bg-gradient-to-r from-primary to-primary/80 text-primary-foreground shadow-md shadow-primary/30" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"}`}>
+                <Icon className={`h-4 w-4 shrink-0 ${tab === id ? "" : "opacity-70 group-hover:opacity-100"}`} />{label}
               </button>
             ))}
           </nav>
