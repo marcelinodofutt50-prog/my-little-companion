@@ -15,7 +15,7 @@ import {
   ChevronUp,
   CalendarDays,
 } from "lucide-react";
-import { Toolbar, ToolbarGroup, toolbarItem } from "@/components/support/chat-toolbar";
+import { ToolbarGroup, toolbarItem } from "@/components/support/chat-toolbar";
 
 const brl = (v: number) => `R$ ${Number(v || 0).toFixed(2).replace(".", ",")}`;
 const dt = (v?: string | null) => (v ? new Date(v).toLocaleDateString("pt-BR") : "—");
@@ -135,7 +135,8 @@ export function SupportCustomerContext({
     : "";
 
   return (
-    <Toolbar className="gap-y-2 bg-background/20 py-2">
+    <div className="flex flex-col gap-2 border-b border-border/40 bg-background/20 px-3 py-2 sm:px-4">
+      <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
@@ -144,9 +145,29 @@ export function SupportCustomerContext({
           {open ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
           contexto do cliente
         </button>
+        {open && data && (
+          <ToolbarGroup label="Ações da ficha do cliente">
+            <Button size="sm" variant="ghost" onClick={onOpenFicha} className={toolbarItem}>
+              <IdCard className="h-3 w-3" /> ficha
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={!data}
+              onClick={() => {
+                navigator.clipboard.writeText(summaryText);
+                toast.success("Resumo copiado para repasse");
+              }}
+              className={toolbarItem}
+            >
+              <Copy className="h-3 w-3" /> copiar ficha
+            </Button>
+          </ToolbarGroup>
+        )}
+      </div>
 
         {open && (
-          <>
+          <div className="flex flex-wrap items-center gap-2">
             {loading && !data && (
               <span className="font-mono text-[10px] text-muted-foreground">carregando ficha...</span>
             )}
@@ -207,30 +228,8 @@ export function SupportCustomerContext({
               </>
             )}
 
-            <ToolbarGroup className="ml-auto" label="Ações da ficha do cliente">
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={onOpenFicha}
-                className={toolbarItem}
-              >
-                <IdCard className="h-3 w-3" /> ficha
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={!data}
-                onClick={() => {
-                  navigator.clipboard.writeText(summaryText);
-                  toast.success("Resumo copiado para repasse");
-                }}
-                className={toolbarItem}
-              >
-                <Copy className="h-3 w-3" /> copiar ficha
-              </Button>
-            </ToolbarGroup>
-          </>
+          </div>
         )}
-    </Toolbar>
+    </div>
   );
 }
