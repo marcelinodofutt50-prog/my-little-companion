@@ -5,6 +5,7 @@ import { TRAINING_ACTION } from "@/lib/support-canned";
 import { createConversationScope } from "@/lib/conversation-scope";
 import { createLatestRequest } from "@/lib/latest-request";
 import { createChatOperations, readChatDraft } from "@/lib/chat-operations";
+import { ticketOwnershipView } from "@/lib/ticket-ownership";
 import { useEffect, useRef, useState, useMemo, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useServerFn } from "@tanstack/react-start";
@@ -127,6 +128,22 @@ interface SupportChatProps {
   composerExtras?: ReactNode;
   /** Controles extras da equipe na faixa de ferramentas (ex.: prioridade e categoria). */
   toolbarExtras?: ReactNode;
+  /**
+   * Estado de posse do atendimento (só a equipe). Com ele, o compositor mostra
+   * "assumido por X", trava o campo para quem não é o dono e libera o botão
+   * "Assumir" apenas quando a regra permite (cliente aguardando + dono inativo).
+   */
+  ownership?: {
+    assignedTo: string | null;
+    assignedName: string | null;
+    assignedAt: string | null;
+    lastCustomerAt: string | null;
+    lastStaffAt: string | null;
+  } | null;
+  /** Chamado quando o atendente clica em "Assumir" dentro do compositor. */
+  onAssume?: () => void;
+  /** Indica que o "Assumir" está em andamento (desabilita o botão). */
+  assuming?: boolean;
 }
 
 export type SenderInfo = {
@@ -367,8 +384,48 @@ export function SupportChat({
   insertDraft,
   composerExtras,
   toolbarExtras,
+  ownership,
+  onAssume,
+  assuming = false,
 }: SupportChatProps) {
   const summaryState = useThreadSummary(threadId);
+
+  // --- Posse do atendimento (quem pode responder) ---
+  // Reavalia a cada 20s para que "travado" vire "pode assumir" sozinho quando o
+  // dono fica inativo com o cliente aguardando.
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    if (!isAdmin || !ownership?.assignedTo) return;
+    const id = window.setInterval(() => setNowTick(Date.now()), 20_000);
+    return () => window.clearInterval(id);
+  }, [
+    isAdmin,
+    ownership?.assignedTo,
+    ownership?.assignedAt,
+    ownership?.lastCustomerAt,
+    ownership?.lastStaffAt,
+  ]);
+
+  const ownershipView = useMemo(() => {
+    if (!isAdmin || !ownership) return null;
+    return ticketOwnershipView(
+      {
+        assignedTo: ownership.assignedTo ?? null,
+        assignedName: ownership.assignedName ?? null,
+        assignedAt: ownership.assignedAt ?? null,
+        lastCustomerAt: ownership.lastCustomerAt ?? null,
+        lastStaffAt: ownership.lastStaffAt ?? null,
+      },
+      { userId, isAdmin },
+      nowTick,
+    );
+  }, [isAdmin, ownership, userId, nowTick]);
+
+  // Travado = atendimento de OUTRO atendente e ainda não posso assumir.
+  const composerLocked = ownershipView?.status === "locked";
+  // Posso assumir = dono inativo com cliente aguardando (botão "acende").
+  const canTakeover = ownershipView?.status === "takeover";
+  const ownerName = ownershipView?.ownerName || "outro atendente";
   const [msgs, setMsgs] = useState<SupportMessage[]>([]);
   const [pending, setPending] = useState<PendingMsg[]>([]);
   const [loading, setLoading] = useState(true);
@@ -918,6 +975,14 @@ export function SupportChat({
     meta?: { name?: string; previewUrl?: string; voiceRecording?: boolean },
   ) => {
     if (!isActiveConversation()) return;
+    // Defesa no cliente: se o atendimento está com outro atendente e ainda não
+    // posso assumir, nem tento enviar (o servidor também bloqueia).
+    if (composerLocked) {
+      toast.error(
+        `Este atendimento está com ${ownerName}. Você poderá assumir quando o cliente estiver aguardando e ${ownerName} não responder por alguns minutos.`,
+      );
+      return;
+    }
     const previous = retryOf ? pendingRef.current.find((p) => p.clientId === retryOf) : undefined;
     if (retryOf && (!previous || previous.status !== "failed")) return;
     const text = (retryOf ? previous?.body ?? "" : meta?.voiceRecording ? "" : bodyRef.current.trim()).slice(0, MAX_BODY);
@@ -1482,7 +1547,48 @@ export function SupportChat({
           handleSend();
         }}
       >
-        {(composerExtras || isAdmin) && isMobile && (
+        {isAdmin && (composerLocked || canTakeover) && (
+          <div
+            className={cn(
+              "mb-2 flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-xs",
+              composerLocked
+                ? "border-amber-500/30 bg-amber-500/10 text-amber-500"
+                : "border-neon/40 bg-neon/10 text-neon",
+            )}
+          >
+            {composerLocked ? (
+              <Clock className="h-3.5 w-3.5 shrink-0" />
+            ) : (
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+            )}
+            <span className="min-w-0 flex-1 leading-snug">
+              {composerLocked ? (
+                <>
+                  Atendimento com <strong>{ownerName}</strong>. Você poderá assumir se o cliente
+                  estiver aguardando e {ownerName} não responder em alguns minutos.
+                </>
+              ) : (
+                <>
+                  O cliente está aguardando e <strong>{ownerName}</strong> não respondeu. Você já
+                  pode assumir este atendimento.
+                </>
+              )}
+            </span>
+            {onAssume && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={composerLocked || assuming}
+                onClick={() => onAssume()}
+                className="h-7 gap-1.5 rounded-none border-0 bg-neon px-2.5 font-mono text-[10px] uppercase tracking-wider text-neon-foreground hover:bg-neon/80 disabled:opacity-50"
+              >
+                {assuming ? <Loader2 className="h-3 w-3 animate-spin" /> : <ShieldCheck className="h-3 w-3" />}
+                Assumir
+              </Button>
+            )}
+          </div>
+        )}
+        {(composerExtras || isAdmin) && !composerLocked && isMobile && (
           <button
             type="button"
             onClick={() => setComposerToolsOpen((v) => !v)}
@@ -1493,7 +1599,7 @@ export function SupportChat({
             {composerToolsOpen ? "Ocultar ferramentas" : "Respostas rápidas e IA"}
           </button>
         )}
-        {(composerExtras || isAdmin) && (!isMobile || composerToolsOpen) && (
+        {(composerExtras || isAdmin) && !composerLocked && (!isMobile || composerToolsOpen) && (
           <div className="mb-2 flex flex-wrap items-center gap-2">
             {composerExtras}
             {isAdmin && (
@@ -1603,18 +1709,19 @@ export function SupportChat({
             type="button"
             variant="ghost"
             size="icon"
-            disabled={uploading}
+            disabled={uploading || composerLocked}
             aria-label="Anexar arquivo"
             onClick={() => fileRef.current?.click()}
           >
             {uploading ? <Loader2 className="animate-spin h-4 w-4" /> : <Paperclip className="h-4 w-4" />}
           </Button>
-          <SupportVoiceRecorder key={draftKey} disabled={uploading} onSend={(file) => uploadAndSend(file, true)} />
+          <SupportVoiceRecorder key={draftKey} disabled={uploading || composerLocked} onSend={(file) => uploadAndSend(file, true)} />
           <div className="flex-1 min-w-0 relative">
           <Textarea
             ref={textRef}
             aria-label="Mensagem para o suporte"
             value={body}
+            disabled={composerLocked}
             maxLength={MAX_BODY}
             onChange={(e) => { bodyRef.current = e.target.value.slice(0, MAX_BODY); setBody(bodyRef.current); notifyTyping(); }}
             onPaste={(e) => {
@@ -1642,8 +1749,8 @@ export function SupportChat({
 
             }}
             rows={1}
-            placeholder="Escreva sua mensagem…"
-            className="w-full min-h-[44px] max-h-[200px] resize-none overflow-y-auto bg-background/40 text-sm leading-relaxed"
+            placeholder={composerLocked ? `Assumido por ${ownerName}` : "Escreva sua mensagem…"}
+            className="w-full min-h-[44px] max-h-[200px] resize-none overflow-y-auto bg-background/40 text-sm leading-relaxed disabled:cursor-not-allowed disabled:opacity-60"
           />
           {body.length > MAX_BODY - 500 && (
             <span
@@ -1656,7 +1763,7 @@ export function SupportChat({
           )}
           </div>
 
-          <Button type="submit" size="icon" aria-label="Enviar mensagem" disabled={!body.trim() || uploading}>
+          <Button type="submit" size="icon" aria-label="Enviar mensagem" disabled={!body.trim() || uploading || composerLocked}>
             <Send className="h-4 w-4" />
           </Button>
         </div>

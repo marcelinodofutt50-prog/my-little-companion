@@ -771,6 +771,15 @@ export function AdminSupportPanel({ openThreadId }: { openThreadId?: string | nu
                 isAdmin={true}
                 customerName={selectedThread.profile?.display_name || selectedThread.profile?.email || "Cliente"}
                 insertDraft={draft}
+                ownership={{
+                  assignedTo: selectedThread.assigned_to ?? null,
+                  assignedName: selectedThread.assigned_name ?? null,
+                  assignedAt: selectedThread.assigned_at ?? null,
+                  lastCustomerAt: selectedThread.last_customer_message_at ?? null,
+                  lastStaffAt: selectedThread.last_staff_message_at ?? null,
+                }}
+                onAssume={() => handleAssume(selectedThread.id)}
+                assuming={ticketBusy === selectedThread.id}
                 toolbarExtras={
                   <ToolbarGroup label="Classificação do atendimento">
                     <Select
