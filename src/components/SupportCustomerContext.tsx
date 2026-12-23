@@ -13,6 +13,7 @@ import {
   AlertTriangle,
   ChevronDown,
   ChevronUp,
+  CalendarDays,
 } from "lucide-react";
 import { Toolbar, ToolbarGroup, toolbarItem } from "@/components/support/chat-toolbar";
 
@@ -46,11 +47,13 @@ function Chip({
   return (
     <span
       title={title ?? label}
-      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 ${cls}`}
+      className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 ${cls}`}
     >
-      <Icon className="h-3.5 w-3.5 shrink-0 opacity-80" />
-      <span className="font-mono text-[9px] uppercase tracking-wider opacity-60">{label}</span>
-      <span className="font-mono text-xs font-bold tabular-nums">{value}</span>
+      <Icon className="h-4 w-4 shrink-0 opacity-70" />
+      <span className="flex flex-col leading-tight">
+        <span className="font-mono text-[9px] uppercase tracking-widest opacity-55">{label}</span>
+        <span className="font-mono text-sm font-bold leading-none tabular-nums">{value}</span>
+      </span>
     </span>
   );
 }
@@ -132,7 +135,7 @@ export function SupportCustomerContext({
     : "";
 
   return (
-    <Toolbar className="bg-background/20">
+    <Toolbar className="gap-y-2 bg-background/20 py-2">
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
@@ -196,9 +199,11 @@ export function SupportCustomerContext({
                 {hasTrialOnly && activeLicenses.length > 0 && (
                   <Chip icon={AlertTriangle} label="somente" value="trial" tone="warn" />
                 )}
-                <span className="rounded-lg border border-border/40 bg-background/30 px-2.5 py-1 font-mono text-[9px] uppercase tracking-wider text-muted-foreground">
-                  cliente desde {dt(data.summary?.firstSeen)}
-                </span>
+                <Chip
+                  icon={CalendarDays}
+                  label="cliente desde"
+                  value={dt(data.summary?.firstSeen)}
+                />
               </>
             )}
 
