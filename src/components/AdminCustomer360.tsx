@@ -37,6 +37,7 @@ import {
   History,
 } from "lucide-react";
 import { staffListLicenseAudit } from "@/lib/license-audit.functions";
+import { staffRenewClientServer } from "@/lib/support-server-renewal.functions";
 import { toast } from "sonner";
 import { CustomerImportantMedia } from "@/components/admin/CustomerImportantMedia";
 import { CustomerPurchaseRecords } from "@/components/admin/CustomerPurchaseRecords";
@@ -188,10 +189,11 @@ function LicenseHistory({ licenseId }: { licenseId: string }) {
   );
 }
 
-function LicenseActions({ license, onDone }: { license: any; onDone: () => void | Promise<void> }) {
+function LicenseActions({ license, userId, onDone }: { license: any; userId: string | null; onDone: () => void | Promise<void> }) {
   const extendFn = useServerFn(adminExtendLicense);
   const revokeFn = useServerFn(adminRevokeLicense);
   const healFn = useServerFn(adminHealLicenseLogin);
+  const renewFn = useServerFn(staffRenewClientServer);
   const [busy, setBusy] = useState<string | null>(null);
   const [days, setDays] = useState("");
   const [pwOpen, setPwOpen] = useState(false);
@@ -266,6 +268,22 @@ function LicenseActions({ license, onDone }: { license: any; onDone: () => void 
           {busy === `ext-${Number(days)}` ? <Loader2 className="h-3 w-3 animate-spin" /> : "Aplicar"}
         </Button>
       </div>
+      {!license.is_trial && (
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy !== null || !userId}
+          className="h-6 gap-1 px-2 text-[10px]"
+          title="Ajusta o servidor para as datas atuais e empurra pro painel (BTmob). Funciona aqui pela ficha, sem precisar de um chat aberto."
+          onClick={() => {
+            if (!userId) return;
+            void run("renew", () => renewFn({ data: { userId, licenseId: license.id } }), "Servidor renovado");
+          }}
+        >
+          {busy === "renew" ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
+          Renovar servidor
+        </Button>
+      )}
       <Button
         size="sm"
         variant="outline"
@@ -627,7 +645,7 @@ export function AdminCustomer360({
                                 {l.password_synced_at ? ` em ${d(l.password_synced_at)}` : ""}
                               </div>
                             )}
-                            <LicenseActions license={l} onDone={async () => { if (userId) await fetchData(userId); }} />
+                            <LicenseActions license={l} userId={userId} onDone={async () => { if (userId) await fetchData(userId); }} />
                             {!l.is_trial && (
                               <div className="mt-2 border-t border-border/40 pt-2">
                                 <LicensePauseControls staff license={l} onDone={() => { if (userId) void fetchData(userId); }} />
