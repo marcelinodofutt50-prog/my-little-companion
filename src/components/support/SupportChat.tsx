@@ -1135,7 +1135,7 @@ export function SupportChat({
       ? "bg-cyan/10 border border-cyan/40 text-cyan"
       : author === "me"
         ? "bg-primary text-primary-foreground"
-        : "bg-card/80 border border-border/50";
+        : "bg-muted/70 border border-border/40";
 
   return (
     <div
@@ -1234,7 +1234,7 @@ export function SupportChat({
           setAtBottom(bottom);
           if (bottom) setUnseen(0);
         }}
-        className="chat-canvas flex-1 overflow-y-auto px-3 sm:px-4 py-3 space-y-2.5"
+        className="chat-canvas flex-1 overflow-y-auto px-3 sm:px-5 py-4 space-y-3"
       >
         {hasMore && (
           <Button
