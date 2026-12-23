@@ -61,6 +61,11 @@ export function serverFeeFor(isLegacy: boolean, override?: number | null): numbe
   return 450;
 }
 
+// Posição relativa de cada tier (quanto maior, mais versões libera). Espelha o
+// mesmo ranqueamento usado no servidor (updates.functions.ts) para o painel
+// poder filtrar os updates publicados pelo tier da licença, no cliente.
+export const tierRank: Record<VersionTier, number> = { weekly: 0, monthly_457: 1, lifetime_46: 2, upgrade: 2 };
+
 // Downloads catalog filtered by tier
 export type DownloadFile = { label: string; url: string; latest?: boolean; note?: string };
 export function downloadsForTier(tier: VersionTier): DownloadFile[] {

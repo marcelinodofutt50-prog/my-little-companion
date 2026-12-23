@@ -236,8 +236,8 @@ export function LicenseAccessTools({
             <Wrench className="h-4 w-4 shrink-0 text-primary" /> Não consegue logar no BTmob?
           </div>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            Senha recusada, login sumiu ou apareceu "network error" ao entrar? Clique em <strong className="text-foreground">Reparar acesso</strong> primeiro —
-            ele confere e recria seu login no painel em segundos, sem precisar chamar o suporte.
+            Clique em <strong className="text-foreground">Reparar acesso</strong> para reconferir e recriar seu login no painel em segundos.
+            Passo a passo no <Link to="/tutoriais" className="text-primary underline-offset-2 hover:underline">Centro de Treinamento</Link>.
           </p>
         </div>
         <Button

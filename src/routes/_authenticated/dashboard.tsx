@@ -3,7 +3,6 @@ import { Clock, Copy, LifeBuoy, Sparkles, Activity, Server, Ticket, Download, Ke
 import { cn } from '@/lib/utils'
 import { ReferralsWidget } from "@/components/ReferralsWidget";
 import { HelpCenterWidget } from "@/components/HelpCenterWidget";
-import { QuickHelpStrip } from "@/components/QuickHelpStrip";
 import { SiteUpdatesSection } from "@/components/SiteUpdatesSection";
 import { SupportFloatingWidget } from "@/components/SupportFloatingWidget";
 import { PromotionsWidget } from "@/components/PromotionsWidget";
@@ -39,7 +38,7 @@ import { listMyLicenses, syncAllMyLicenses } from '@/lib/license.functions'
 import { getMyIdentity } from '@/lib/identity.functions'
 import { triggerDownload, downloadParts, friendlyDownloadError } from '@/lib/download'
 const shadowMark = "/assets/shadow-logo-compact.png";
-import { downloadsForTier, tierFromPlanSlug, type VersionTier } from '@/lib/plans'
+import { downloadsForTier, tierFromPlanSlug, tierRank, type VersionTier } from '@/lib/plans'
 import { useServerNow } from '@/hooks/use-server-now'
 import { licenseExpiryState } from '@/lib/expiry'
 import { LicenseCountdown } from '@/components/LicenseCountdown'
@@ -234,8 +233,6 @@ function DashboardPage() {
   const {
     data: updates = [],
     isPending: updatesLoading,
-    error: updatesError,
-    refetch: refetchUpdates,
   } = useQuery({
     queryKey: ['my-updates', user?.id],
     queryFn: async () => (await listUpdates()) ?? [],
@@ -392,7 +389,6 @@ function DashboardPage() {
     const files = downloadsForTier(tier)
     return files.length > 0 ? files : downloadsForTier('monthly_457')
   }
-  const fallbackDownloads = currentLicense ? downloadsForLicense(currentLicense) : []
   const primary = activeLicense?.yaarsa_email || ''
   const daysLeft = expiry?.daysLeft ?? null
   const showPlanAction = !licensesLoading && !licensesError && !expiry?.paused && (
@@ -625,7 +621,19 @@ function DashboardPage() {
               )}
 
 
-              <QuickHelpStrip />
+              <Link
+                to="/tutoriais"
+                className="enterprise-surface group flex items-center gap-4 p-4 transition-colors hover:border-primary/40"
+              >
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+                  <Video className="h-5 w-5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-foreground">Com dúvida? Vá ao Centro de Treinamento</span>
+                  <span className="block text-xs text-muted-foreground">Vídeos passo a passo: login, geração do APK e uso no BTmob.</span>
+                </span>
+                <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+              </Link>
 
               {showTrialCard && trialParam !== 'true' && (
                 <TrialActivationCard key={user?.id} onDone={handleTrialActivated} onRefresh={() => void refetchLicenses()} />
@@ -795,7 +803,17 @@ function DashboardPage() {
                           ? (s.daysLeft !== null ? `${Math.max(0, s.daysLeft)} dia${s.daysLeft === 1 ? '' : 's'} restantes` : 'Vitalícia')
                           : 'Inativa'
                       const active = isLicenseActive(license)
-                      const licenseDownloads = active ? downloadsForLicense(license) : []
+                      const licenseTier = (license?.version_tier as VersionTier | null) ?? tierFromPlanSlug(license?.plan_slug)
+                      // Updates publicados pela equipe que o tier desta licença libera
+                      // (fonte oficial do build mais recente, ex.: BTmob 4.6.1).
+                      const licenseUpdates = active
+                        ? (updates as any[]).filter((u) => tierRank[(u?.min_tier as VersionTier)] <= tierRank[licenseTier])
+                        : []
+                      // Catálogo estático do plano (reserva, caso nenhum update esteja publicado):
+                      // o mais novo vira o botão principal e os antigos ficam como "versão anterior".
+                      const staticDownloads = active ? downloadsForLicense(license) : []
+                      const staticLatest = staticDownloads.find((f) => f.latest) ?? staticDownloads[0] ?? null
+                      const staticOlder = staticDownloads.filter((f) => f !== staticLatest)
                       const state = s
                       const dead = isDeadLicense(license)
                       return (
@@ -1021,15 +1039,43 @@ function DashboardPage() {
                               </div>
                             )}
                           </div>
-                          {licenseDownloads.length > 0 && (
-                            <div className="flex flex-wrap gap-2 border-t border-border/50 pt-3">
-                              {licenseDownloads.map((file: { url: string; label: string }) => (
-                                <Button key={file.url} size="sm" variant="outline" asChild>
-                                  <a href={file.url} target="_blank" rel="noreferrer">
-                                    <Download className="mr-2 h-4 w-4" />{file.label}<ExternalLink className="ml-2 h-3 w-3" />
-                                  </a>
-                                </Button>
-                              ))}
+                          {active && (
+                            <div className="space-y-2 border-t border-border/50 pt-3">
+                              <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                                <Download className="h-3.5 w-3.5 text-primary" /> Download do seu plano
+                              </div>
+                              {updatesLoading ? (
+                                <p className="text-xs text-muted-foreground">Carregando o arquivo da sua licença…</p>
+                              ) : licenseUpdates.length > 0 ? (
+                                <div className="flex flex-wrap gap-2">
+                                  {licenseUpdates.map((u: any) => (
+                                    <Button key={u.id} size="sm" variant="outline" disabled={downloadingId === u.id} onClick={() => void downloadUpdate(u.id)}>
+                                      <Download className="mr-2 h-4 w-4" />{downloadingId === u.id ? 'Preparando…' : `${u.title} · v${u.version}`}
+                                    </Button>
+                                  ))}
+                                </div>
+                              ) : staticLatest ? (
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                                  <Button size="sm" variant="outline" asChild>
+                                    <a href={staticLatest.url} target="_blank" rel="noreferrer">
+                                      <Download className="mr-2 h-4 w-4" />{staticLatest.label}<ExternalLink className="ml-2 h-3 w-3" />
+                                    </a>
+                                  </Button>
+                                  {staticOlder.map((file) => (
+                                    <a
+                                      key={file.url}
+                                      href={file.url}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="font-mono text-[10px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                                    >
+                                      {file.label} (versão anterior)
+                                    </a>
+                                  ))}
+                                </div>
+                              ) : (
+                                <p className="text-xs text-muted-foreground">O arquivo do seu plano aparece aqui assim que a liberação é confirmada.</p>
+                              )}
                             </div>
                           )}
                         </CardContent>
@@ -1050,49 +1096,6 @@ function DashboardPage() {
                   </div>
                   </>)}
                   </div>
-              </section>
-
-              <section id="downloads" tabIndex={-1} className="enterprise-surface scroll-mt-6 overflow-hidden" aria-labelledby="downloads-title">
-                <div className="flex items-center justify-between border-b border-border/50 px-5 py-4">
-                  <div><h2 id="downloads-title" className="font-mono text-sm font-bold uppercase">Downloads</h2><p className="mt-1 text-xs text-muted-foreground">Arquivos liberados para o seu plano</p></div>
-                  <Download className="h-5 w-5 text-primary" />
-                </div>
-                <div className="divide-y divide-border/50">
-                  {updatesLoading ? (
-                    <p className="p-5 text-sm text-muted-foreground">Carregando downloads…</p>
-                  ) : updatesError ? (
-                    <div className="flex flex-wrap items-center gap-3 p-5 text-sm text-destructive">
-                      <span>Não foi possível carregar os downloads.</span>
-                      <Button size="sm" variant="outline" onClick={() => void refetchUpdates()}>Tentar novamente</Button>
-                    </div>
-                  ) : updates.length === 0 && fallbackDownloads.length === 0 ? (
-                    <div className="p-5">
-                      <EmptyState
-                        icon={Inbox}
-                        title="Nenhum download disponível"
-                        description="Os arquivos do seu plano aparecerão aqui assim que a liberação for confirmada."
-                        action={{ label: 'Ver planos', to: '/planos' }}
-                        secondary={{ label: 'Abrir suporte', to: '/suporte' }}
-                      />
-                    </div>
-                  ) : updates.length > 0 ? updates.map((update: any) => (
-                    <div key={update.id} className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-
-                      <div><div className="font-semibold">{update.title}</div><div className="font-mono text-xs text-muted-foreground">v{update.version} · {update.filename}</div></div>
-                      <Button size="sm" variant="outline" disabled={downloadingId === update.id} onClick={() => void downloadUpdate(update.id)}><Download className="mr-2 h-4 w-4" />{downloadingId === update.id ? 'Preparando…' : 'Baixar'}</Button>
-                    </div>
-                  )) : fallbackDownloads.map((file) => (
-                    <div key={file.url} className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-                      <div>
-                        <div className="font-semibold">{file.label}</div>
-                        <div className="font-mono text-xs text-muted-foreground">Liberado pela sua licença{file.note ? ` · ${file.note}` : ''}</div>
-                      </div>
-                      <Button size="sm" variant="outline" asChild>
-                        <a href={file.url} target="_blank" rel="noreferrer"><Download className="mr-2 h-4 w-4" />Baixar <ExternalLink className="ml-2 h-3 w-3" /></a>
-                      </Button>
-                    </div>
-                  ))}
-                </div>
               </section>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
