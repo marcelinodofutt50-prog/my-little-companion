@@ -167,7 +167,7 @@ export function SupportCustomerContext({
       </div>
 
         {open && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-2">
             {loading && !data && (
               <span className="font-mono text-[10px] text-muted-foreground">carregando ficha...</span>
             )}
