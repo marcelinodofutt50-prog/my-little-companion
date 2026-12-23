@@ -36,24 +36,32 @@ export function StaffDeskCard() {
     ["pricing", "Preços", Tag],
   ];
   return (
-    <section className="mb-6 rounded-2xl border border-primary/30 bg-card/50 p-4">
-      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between">
-        <span className="flex items-center gap-2 text-sm font-semibold"><Headset className="h-4 w-4 text-primary" />Central da equipe</span>
-        <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} />
+    <section className="mb-6 rounded-2xl border border-primary/20 bg-card/60 p-4 shadow-lg shadow-black/20 ring-1 ring-white/5">
+      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between gap-3 text-left">
+        <span className="flex items-center gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary ring-1 ring-primary/25">
+            <Headset className="h-4 w-4" />
+          </span>
+          <span className="flex flex-col">
+            <span className="text-sm font-semibold leading-tight">Central da equipe</span>
+            <span className="text-[11px] text-muted-foreground">Atendimento, clientes e licenças</span>
+          </span>
+        </span>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
-        <div className="mt-4 flex flex-col gap-3 md:flex-row">
+        <div className="mt-4 flex flex-col gap-4 md:flex-row">
           {/* Navegação lateral: no desktop fica de lado (coluna estreita); no mobile
               vira uma faixa horizontal rolável no topo, pra não cortar em celular. */}
-          <nav className="flex gap-1 overflow-x-auto rounded-lg bg-muted/30 p-1 md:w-44 md:shrink-0 md:flex-col md:overflow-visible">
+          <nav className="flex gap-1 overflow-x-auto rounded-xl border border-border/40 bg-muted/20 p-1.5 md:w-48 md:shrink-0 md:flex-col md:overflow-visible">
             {tabs.map(([id, label, Icon]) => (
               <button key={id} type="button" onClick={() => setTab(id)}
-                className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs transition-colors md:w-full ${tab === id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted/50"}`}>
-                <Icon className="h-3.5 w-3.5 shrink-0" />{label}
+                className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-medium transition-all md:w-full ${tab === id ? "bg-primary text-primary-foreground shadow-sm shadow-primary/30" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"}`}>
+                <Icon className="h-4 w-4 shrink-0" />{label}
               </button>
             ))}
           </nav>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 md:border-l md:border-border/30 md:pl-4">
             <Suspense fallback={<div className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Carregando…</div>}>
               {tab === "chat" && <AdminSupportPanel />}
               {tab === "clientes" && <StaffCustomerLookup />}
