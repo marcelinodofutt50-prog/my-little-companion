@@ -44,8 +44,36 @@ export async function applyServerRenewalCode(license: any): Promise<RedeemOutcom
   const rec = reconcilePanelExpiry(plan.panelExpireDate, panelDate, plan.patch.expires_at);
   if (rec.shouldPush) {
     const r = await yaarsaExtend(license.yaarsa_email, rec.effectivePanelDate, license.panel ?? "v457");
-    if (r.Fail && !/1005|not found|não encontrado/i.test(r.Fail)) {
-      throw new Error("O painel de licenças não aceitou a renovação agora. Tente novamente em alguns minutos.");
+    if (r.Fail) {
+      const accountMissing = /1005|not\s*found|cant.?find|n[ãa]o\s*encontrad/i.test(r.Fail);
+      if (!accountMissing) {
+        throw new Error("O painel de licenças não aceitou a renovação agora. Tente novamente em alguns minutos.");
+      }
+      // A conta não está no painel (removida, ou "sumiu da lista" mas o back-end
+      // perdeu o registro). ANTES isto era IGNORADO: o site gravava a renovação
+      // e dizia "login liberado" sem renovar de fato — por isso o cliente
+      // continuava vencido no BTmob e a verificação acusava "não está no painel".
+      // Agora recriamos a conta com as MESMAS credenciais salvas, já na data
+      // renovada, usando o reparo canônico (healLicenseLogin): se a conta existir
+      // mesmo, ele apenas reativa; se faltar, cria. Ele lança erro claro se não
+      // tiver credenciais salvas ou o painel não responder.
+      const { healLicenseLogin } = await import("./license-heal.server");
+      await healLicenseLogin(
+        {
+          id: license.id,
+          user_id: license.user_id,
+          plan_slug: license.plan_slug ?? null,
+          yaarsa_username: license.yaarsa_username,
+          yaarsa_email: license.yaarsa_email,
+          yaarsa_password_enc: license.yaarsa_password_enc,
+          panel: license.panel ?? null,
+          expires_at: rec.dbExpiresAt,
+          server_paid_until: plan.patch.server_paid_until,
+          is_trial: license.is_trial ?? null,
+          server_ip: license.server_ip ?? null,
+        } as any,
+        { reason: "renovar_servidor_conta_ausente" },
+      );
     }
   }
 

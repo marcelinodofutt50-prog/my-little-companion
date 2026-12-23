@@ -1608,25 +1608,6 @@ export function SupportChat({
           <div className="mb-2 flex flex-wrap items-center gap-2">
             {composerExtras}
             {isAdmin && (
-              <ToolbarGroup label="Respostas rápidas">
-                <ToolbarLabel className="px-2.5">Respostas rápidas</ToolbarLabel>
-                {QUICK_REPLIES.map((q) => (
-                  <Button
-                    key={q.label}
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    className={toolbarItem}
-                    onClick={() =>
-                      setBody((prev) => (prev.trim() ? prev.replace(/\s*$/, "") + "\n\n" + q.build() : q.build()))
-                    }
-                  >
-                    <MessageSquarePlus className="h-3 w-3" /> {q.label}
-                  </Button>
-                ))}
-              </ToolbarGroup>
-            )}
-            {isAdmin && (
               <ToolbarGroup label="Novo cliente">
                 <Button
                   type="button"
@@ -1644,20 +1625,6 @@ export function SupportChat({
             )}
             {isAdmin && (
               <>
-              <ToolbarGroup label="Sugerir resposta com IA">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={suggesting || refining !== null}
-                  onClick={() => void handleSuggest()}
-                  className={toolbarItem}
-                  title="Gera uma resposta a partir da conversa para você revisar antes de enviar"
-                >
-                  {suggesting ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
-                  Sugerir resposta
-                </Button>
-              </ToolbarGroup>
               <ToolbarGroup className="ml-auto" label="Reformular com IA">
                 <ToolbarLabel className="px-2.5">Reformular com IA</ToolbarLabel>
                 {REFINE_TONES.map((t) => (
