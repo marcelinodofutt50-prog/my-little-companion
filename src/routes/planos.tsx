@@ -730,11 +730,191 @@ function PlansPage() {
       </section>
 
       <main className="relative z-10 mx-auto max-w-6xl px-4 pb-24 sm:px-6">
+        {/* Quem está em dúvida escolhe aqui antes de ver os preços ===== */}
+        <div id="advisor" className="scroll-mt-24">
+          <PlanAdvisor className="mb-10" />
+        </div>
+
+        {/* PLAN GROUPS ====================================== */}
+        <div className="sticky top-16 z-40 -mx-4 mb-8 bg-background/80 px-4 py-4 backdrop-blur-md border-b border-border/40 sm:static sm:top-0 sm:mx-0 sm:mb-12 sm:bg-transparent sm:px-0 sm:py-0 sm:backdrop-blur-none sm:border-0">
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="hidden sm:block">
+              <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-primary/80">// configurar acesso</div>
+              <p className="mt-1 text-sm text-muted-foreground">Personalize seu ciclo de cobrança e tipo de plano.</p>
+              {billingCycle === "yearly" && (
+                <motion.div 
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  className="mt-2 flex items-center gap-2 rounded-md border border-neon/20 bg-neon/5 px-2 py-1"
+                >
+                  <Tag className="h-3 w-3 text-neon" />
+                  <span className="font-mono text-[9px] font-bold uppercase tracking-tight text-neon">
+                    Economia Anual Detectada: 20% OFF (Diferença aplicada no valor total)
+                  </span>
+                </motion.div>
+              )}
+            </div>
+            
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+              {/* Billing Cycle Toggle */}
+              <div className="flex items-center justify-center gap-1 rounded-full border border-border/60 bg-card/50 p-1" role="tablist">
+                <button
+                  onClick={() => setBillingCycle("monthly")}
+                  className={`rounded-full px-4 py-2 font-mono text-[9px] font-bold uppercase tracking-wider transition-all ${
+                    billingCycle === "monthly" ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-white/5"
+                  }`}
+                >
+                  Mensal
+                </button>
+                <button
+                  onClick={() => setBillingCycle("yearly")}
+                  className={`relative rounded-full px-4 py-2 font-mono text-[9px] font-bold uppercase tracking-wider transition-all ${
+                    billingCycle === "yearly" ? "bg-primary text-primary-foreground shadow-[0_0_10px_oklch(0.65_0.16_260/0.3)]" : "text-muted-foreground hover:bg-white/5"
+                  }`}
+                >
+                  Anual
+                  <span className="absolute -top-2 -right-2 rounded-full bg-neon px-1.5 py-0.5 text-[8px] text-black ring-1 ring-black/20">
+                    -20%
+                  </span>
+                </button>
+              </div>
+
+              {/* Usage Filter */}
+              <div className="flex items-center justify-center gap-1.5 rounded-full border border-border/60 bg-card/50 p-1" role="tablist">
+                {([
+                  { id: "all", label: "Todos" },
+                  { id: "monthly", label: "Recorrente" },
+                  { id: "lifetime", label: "Vitalício" },
+                ] as { id: UsageFilter; label: string }[]).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={usage === opt.id}
+                    onClick={() => setUsage(opt.id)}
+                    className={`rounded-full px-4 py-2 font-mono text-[10px] font-bold uppercase tracking-wider transition-all ${
+                      usage === opt.id ? "bg-primary/20 text-primary border border-primary/20" : "text-muted-foreground hover:bg-white/5"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+
+
+        <div id="planos" className="mb-16 scroll-mt-24">
+          <div className="mb-6 flex flex-col gap-1 border-b border-border/40 pb-4 md:flex-row md:items-end md:justify-between">
+            <div>
+              <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-primary/80">// licenças shadow</div>
+              <h2 className="mt-1 font-display text-2xl md:text-3xl">Escolha seu Acesso</h2>
+            </div>
+            <span className="text-sm text-muted-foreground">{en ? "Instant delivery after payment" : "Provisionamento instantâneo via PIX"}</span>
+          </div>
+          <UsdNotice className="mb-4" />
+          
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {licenses.filter(p => (usage === "all" || usageOf(p) === usage))
+              .sort((a, b) => (a.price_brl || 0) - (b.price_brl || 0))
+              .map((p) => {
+                // Cada card recebe UMA extensão específica coerente com o plano.
+                const s = p.slug.toLowerCase();
+                const is7d = s.includes("7d") || s.includes("week") || s === "trial" || s.includes("trial");
+                const isMonthly = !is7d && (s.includes("30") || s.includes("month"));
+                const isLifetime = s.includes("lifetime");
+
+                let extension: null | {
+                  icon: any;
+                  label: string;
+                  desc: string;
+                  slug: string;
+                  to?: string;
+                } = null;
+
+                if (is7d && addons.length > 0) {
+                  extension = {
+                    icon: ShieldCheck,
+                    label: "PLAY PROTECT (BYPASS PLAY PROTECT)",
+                    desc: `${formatBrl(450)} — APK dura 30 dias (vs 1 dia do BTmob nativo). Otimizado e não é detectado como vírus pelo Play Protect.`,
+                    slug: addons[0].slug,
+                  };
+                } else if (isMonthly && upgrades.length > 0) {
+                  extension = {
+                    icon: ArrowUpRight,
+                    label: "MIGRAR 4.5.7 → 4.6 (UPGRADE)",
+                    desc: "Já tem plano mensal ativo? Migre para o vitalício 4.6: sem taxa de updates, prioridade no suporte, sempre recebe atualizações e server exclusivo de vitalícios com baixa latência.",
+                    slug: upgrades[0].slug,
+                  };
+                } else if (isLifetime && hasServerRenewal) {
+                  extension = {
+                    icon: Server,
+                    label: "RENOVAR SERVIDOR (DIA 20)",
+                    desc: "Escolha o login que você deseja renovar para consultar o valor e continuar com o pagamento.",
+                    slug: "server-monthly",
+                  };
+                }
+
+                return (
+                  <div key={p.slug} className="flex flex-col gap-4">
+                    <PlanCard
+                      plan={p}
+                      coupon={couponValid}
+                      cashback={cashbackBalance}
+                      useCash={useCash}
+                      isLoading={loadingPlan === p.slug}
+                      onBuy={buy}
+                      featured={isMonthly}
+                      lifetimeOfferEnabled={loggedIn === true}
+                      upsell={(() => {
+                        if (isLifetime || !(is7d || isMonthly) || s.includes("trial")) return undefined;
+                        const lt = licenses.find((x) => x.slug === "login-lifetime");
+                        if (!lt || Number(lt.price_brl) <= Number(p.price_brl)) return undefined;
+                        return { slug: lt.slug, price: Number(lt.price_brl) };
+                      })()}
+                    />
+
+                    {extension && (
+                      <div className="rounded-lg border border-primary/25 bg-primary/5 p-3 text-[11px] leading-relaxed">
+                        <div className="mb-2 font-mono uppercase tracking-wider text-primary/90">
+                          // extensão recomendada
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => buy(extension!.slug)}
+                          disabled={loadingPlan !== null}
+                          className="w-full justify-between h-9 px-2 text-[11px] font-bold font-mono text-primary hover:bg-primary/10 hover:text-primary group/btn"
+                        >
+                          <span className="flex items-center gap-2 text-left">
+                            <extension.icon className="h-3.5 w-3.5 shrink-0" />
+                            <span className="truncate">{extension.label}</span>
+                          </span>
+                          {loadingPlan === extension.slug ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <ChevronRight className="h-3.5 w-3.5 group-hover/btn:translate-x-1 transition-transform" />
+                          )}
+                        </Button>
+                        <p className="mt-1 px-1 text-[10px] text-muted-foreground leading-tight">
+                          {extension.desc}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+          </div>
+
+        </div>
+
         <motion.section
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.12, duration: 0.45 }}
-          className="relative -mt-5 mb-8 overflow-hidden rounded-lg border border-cyan/30 bg-card/90 p-4 shadow-[0_18px_60px_-35px_var(--cyan)] backdrop-blur sm:p-5"
+          className="relative mt-4 mb-8 overflow-hidden rounded-lg border border-cyan/30 bg-card/90 p-4 shadow-[0_18px_60px_-35px_var(--cyan)] backdrop-blur sm:p-5"
           aria-labelledby="crypto-payment-title"
         >
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -912,186 +1092,6 @@ function PlansPage() {
             <LegacyLookup />
           </details>
         )}
-
-        {/* Quem está em dúvida escolhe aqui antes de ver os preços ===== */}
-        <div id="advisor" className="scroll-mt-24">
-          <PlanAdvisor className="mb-10" />
-        </div>
-
-        {/* PLAN GROUPS ====================================== */}
-        <div className="sticky top-16 z-40 -mx-4 mb-8 bg-background/80 px-4 py-4 backdrop-blur-md border-b border-border/40 sm:static sm:top-0 sm:mx-0 sm:mb-12 sm:bg-transparent sm:px-0 sm:py-0 sm:backdrop-blur-none sm:border-0">
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-            <div className="hidden sm:block">
-              <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-primary/80">// configurar acesso</div>
-              <p className="mt-1 text-sm text-muted-foreground">Personalize seu ciclo de cobrança e tipo de plano.</p>
-              {billingCycle === "yearly" && (
-                <motion.div 
-                  initial={{ opacity: 0, x: -10 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  className="mt-2 flex items-center gap-2 rounded-md border border-neon/20 bg-neon/5 px-2 py-1"
-                >
-                  <Tag className="h-3 w-3 text-neon" />
-                  <span className="font-mono text-[9px] font-bold uppercase tracking-tight text-neon">
-                    Economia Anual Detectada: 20% OFF (Diferença aplicada no valor total)
-                  </span>
-                </motion.div>
-              )}
-            </div>
-            
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              {/* Billing Cycle Toggle */}
-              <div className="flex items-center justify-center gap-1 rounded-full border border-border/60 bg-card/50 p-1" role="tablist">
-                <button
-                  onClick={() => setBillingCycle("monthly")}
-                  className={`rounded-full px-4 py-2 font-mono text-[9px] font-bold uppercase tracking-wider transition-all ${
-                    billingCycle === "monthly" ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-white/5"
-                  }`}
-                >
-                  Mensal
-                </button>
-                <button
-                  onClick={() => setBillingCycle("yearly")}
-                  className={`relative rounded-full px-4 py-2 font-mono text-[9px] font-bold uppercase tracking-wider transition-all ${
-                    billingCycle === "yearly" ? "bg-primary text-primary-foreground shadow-[0_0_10px_oklch(0.65_0.16_260/0.3)]" : "text-muted-foreground hover:bg-white/5"
-                  }`}
-                >
-                  Anual
-                  <span className="absolute -top-2 -right-2 rounded-full bg-neon px-1.5 py-0.5 text-[8px] text-black ring-1 ring-black/20">
-                    -20%
-                  </span>
-                </button>
-              </div>
-
-              {/* Usage Filter */}
-              <div className="flex items-center justify-center gap-1.5 rounded-full border border-border/60 bg-card/50 p-1" role="tablist">
-                {([
-                  { id: "all", label: "Todos" },
-                  { id: "monthly", label: "Recorrente" },
-                  { id: "lifetime", label: "Vitalício" },
-                ] as { id: UsageFilter; label: string }[]).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={usage === opt.id}
-                    onClick={() => setUsage(opt.id)}
-                    className={`rounded-full px-4 py-2 font-mono text-[10px] font-bold uppercase tracking-wider transition-all ${
-                      usage === opt.id ? "bg-primary/20 text-primary border border-primary/20" : "text-muted-foreground hover:bg-white/5"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-
-
-
-        <div id="planos" className="mb-16 scroll-mt-24">
-          <div className="mb-6 flex flex-col gap-1 border-b border-border/40 pb-4 md:flex-row md:items-end md:justify-between">
-            <div>
-              <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-primary/80">// licenças shadow</div>
-              <h2 className="mt-1 font-display text-2xl md:text-3xl">Escolha seu Acesso</h2>
-            </div>
-            <span className="text-sm text-muted-foreground">{en ? "Instant delivery after payment" : "Provisionamento instantâneo via PIX"}</span>
-          </div>
-          <UsdNotice className="mb-4" />
-          
-          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {licenses.filter(p => (usage === "all" || usageOf(p) === usage))
-              .sort((a, b) => (a.price_brl || 0) - (b.price_brl || 0))
-              .map((p) => {
-                // Cada card recebe UMA extensão específica coerente com o plano.
-                const s = p.slug.toLowerCase();
-                const is7d = s.includes("7d") || s.includes("week") || s === "trial" || s.includes("trial");
-                const isMonthly = !is7d && (s.includes("30") || s.includes("month"));
-                const isLifetime = s.includes("lifetime");
-
-                let extension: null | {
-                  icon: any;
-                  label: string;
-                  desc: string;
-                  slug: string;
-                  to?: string;
-                } = null;
-
-                if (is7d && addons.length > 0) {
-                  extension = {
-                    icon: ShieldCheck,
-                    label: "PLAY PROTECT (BYPASS PLAY PROTECT)",
-                    desc: `${formatBrl(450)} — APK dura 30 dias (vs 1 dia do BTmob nativo). Otimizado e não é detectado como vírus pelo Play Protect.`,
-                    slug: addons[0].slug,
-                  };
-                } else if (isMonthly && upgrades.length > 0) {
-                  extension = {
-                    icon: ArrowUpRight,
-                    label: "MIGRAR 4.5.7 → 4.6 (UPGRADE)",
-                    desc: "Já tem plano mensal ativo? Migre para o vitalício 4.6: sem taxa de updates, prioridade no suporte, sempre recebe atualizações e server exclusivo de vitalícios com baixa latência.",
-                    slug: upgrades[0].slug,
-                  };
-                } else if (isLifetime && hasServerRenewal) {
-                  extension = {
-                    icon: Server,
-                    label: "RENOVAR SERVIDOR (DIA 20)",
-                    desc: "Escolha o login que você deseja renovar para consultar o valor e continuar com o pagamento.",
-                    slug: "server-monthly",
-                  };
-                }
-
-                return (
-                  <div key={p.slug} className="flex flex-col gap-4">
-                    <PlanCard
-                      plan={p}
-                      coupon={couponValid}
-                      cashback={cashbackBalance}
-                      useCash={useCash}
-                      isLoading={loadingPlan === p.slug}
-                      onBuy={buy}
-                      featured={p.slug === "login-lifetime"}
-                      lifetimeOfferEnabled={loggedIn === true}
-                      upsell={(() => {
-                        if (isLifetime || !(is7d || isMonthly) || s.includes("trial")) return undefined;
-                        const lt = licenses.find((x) => x.slug === "login-lifetime");
-                        if (!lt || Number(lt.price_brl) <= Number(p.price_brl)) return undefined;
-                        return { slug: lt.slug, price: Number(lt.price_brl) };
-                      })()}
-                    />
-
-                    {extension && (
-                      <div className="rounded-lg border border-primary/25 bg-primary/5 p-3 text-[11px] leading-relaxed">
-                        <div className="mb-2 font-mono uppercase tracking-wider text-primary/90">
-                          // extensão recomendada
-                        </div>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => buy(extension!.slug)}
-                          disabled={loadingPlan !== null}
-                          className="w-full justify-between h-9 px-2 text-[11px] font-bold font-mono text-primary hover:bg-primary/10 hover:text-primary group/btn"
-                        >
-                          <span className="flex items-center gap-2 text-left">
-                            <extension.icon className="h-3.5 w-3.5 shrink-0" />
-                            <span className="truncate">{extension.label}</span>
-                          </span>
-                          {loadingPlan === extension.slug ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <ChevronRight className="h-3.5 w-3.5 group-hover/btn:translate-x-1 transition-transform" />
-                          )}
-                        </Button>
-                        <p className="mt-1 px-1 text-[10px] text-muted-foreground leading-tight">
-                          {extension.desc}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-          </div>
-
-        </div>
 
         {/* Como funciona a compra (reduz atrito pós-preço) ============= */}
         <HowItWorksSteps variant="checkout" className="mb-16" />
