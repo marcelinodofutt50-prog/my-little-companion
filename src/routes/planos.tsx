@@ -675,13 +675,6 @@ function PlansPage() {
               <Zap className="h-4 w-4 transition-transform group-hover:scale-125 group-hover:rotate-12" />
               Ver planos agora
             </a>
-            <a
-              href="#advisor"
-              className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/40 px-6 py-3.5 font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground backdrop-blur transition-all hover:border-primary/40 hover:text-primary"
-            >
-              Qual plano é o meu?
-              <ChevronRight className="h-4 w-4" />
-            </a>
           </motion.div>
 
           {/* Trust seals */}
@@ -737,24 +730,7 @@ function PlansPage() {
 
         {/* PLAN GROUPS ====================================== */}
         <div className="sticky top-16 z-40 -mx-4 mb-8 bg-background/80 px-4 py-4 backdrop-blur-md border-b border-border/40 sm:static sm:top-0 sm:mx-0 sm:mb-12 sm:bg-transparent sm:px-0 sm:py-0 sm:backdrop-blur-none sm:border-0">
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-            <div className="hidden sm:block">
-              <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-primary/80">// configurar acesso</div>
-              <p className="mt-1 text-sm text-muted-foreground">Personalize seu ciclo de cobrança e tipo de plano.</p>
-              {billingCycle === "yearly" && (
-                <motion.div 
-                  initial={{ opacity: 0, x: -10 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  className="mt-2 flex items-center gap-2 rounded-md border border-neon/20 bg-neon/5 px-2 py-1"
-                >
-                  <Tag className="h-3 w-3 text-neon" />
-                  <span className="font-mono text-[9px] font-bold uppercase tracking-tight text-neon">
-                    Economia Anual Detectada: 20% OFF (Diferença aplicada no valor total)
-                  </span>
-                </motion.div>
-              )}
-            </div>
-            
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-center">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
               {/* Billing Cycle Toggle */}
               <div className="flex items-center justify-center gap-1 rounded-full border border-border/60 bg-card/50 p-1" role="tablist">
@@ -777,28 +753,6 @@ function PlansPage() {
                     -20%
                   </span>
                 </button>
-              </div>
-
-              {/* Usage Filter */}
-              <div className="flex items-center justify-center gap-1.5 rounded-full border border-border/60 bg-card/50 p-1" role="tablist">
-                {([
-                  { id: "all", label: "Todos" },
-                  { id: "monthly", label: "Recorrente" },
-                  { id: "lifetime", label: "Vitalício" },
-                ] as { id: UsageFilter; label: string }[]).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={usage === opt.id}
-                    onClick={() => setUsage(opt.id)}
-                    className={`rounded-full px-4 py-2 font-mono text-[10px] font-bold uppercase tracking-wider transition-all ${
-                      usage === opt.id ? "bg-primary/20 text-primary border border-primary/20" : "text-muted-foreground hover:bg-white/5"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
               </div>
             </div>
           </div>
