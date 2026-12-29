@@ -88,7 +88,10 @@ export async function createOrderPreference(params: {
           planSlug: params.order.plan_slug,
         },
         statement_descriptor: "SHADOW",
-        // Somente Pix: remove cartão (crédito/débito/pré-pago), boleto, saldo e caixa eletrônico.
+        // Remove cartão (crédito/débito/pré-pago), boleto e caixa eletrônico,
+        // deixando Pix e saldo em conta (account_money) — ambos instantâneos.
+        // O Mercado Pago NÃO permite excluir account_money ("account_money
+        // cannot be excluded"), então ele fica disponível junto com o Pix.
         payment_methods: {
           excluded_payment_types: [
             { id: "credit_card" },
@@ -96,7 +99,6 @@ export async function createOrderPreference(params: {
             { id: "prepaid_card" },
             { id: "ticket" },
             { id: "atm" },
-            { id: "account_money" },
           ],
         },
         back_urls: {
