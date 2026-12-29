@@ -9,7 +9,7 @@ function database(options: { pending?: boolean; readError?: boolean; changed?: b
   const db = { from(table: string) {
     let update = false, insert = false;
     const chain: any = {
-      select: () => chain, neq: () => chain, lte: () => chain, order: () => chain, limit: () => chain,
+      select: () => chain, neq: () => chain, lte: () => chain, gte: () => chain, order: () => chain, limit: () => chain,
       eq: () => chain,
       or: () => chain, in: () => chain, range: () => { scanned++; return chain; },
       update: () => { update = true; return chain; },

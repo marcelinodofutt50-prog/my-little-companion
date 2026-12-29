@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { triggerSupportAI } from "../support-ai.server";
 import { generateText } from "ai";
 import { supabaseAdmin } from "../../../src/integrations/supabase/client.server";
+import { SHADOW_PIX } from "../pix";
 
 // Mock das dependências externas
 vi.mock("ai", () => ({
@@ -186,7 +187,7 @@ describe("PIX com confirmação", () => {
     expect(generateText).not.toHaveBeenCalled();
     const body = mockSupabaseQuery.insert.mock.calls[0][0].body as string;
     expect(body).toContain("chave PIX");
-    expect(body).not.toContain("bbfccc7e-73d6-4d19-ab8e-ac069ef622a4");
+    expect(body).not.toContain(SHADOW_PIX.key);
   });
 
   it("envia a chave só depois do cliente confirmar", async () => {
@@ -195,8 +196,8 @@ describe("PIX com confirmação", () => {
     );
     await triggerSupportAI(threadId, userId, "sim, pode mandar");
     const body = mockSupabaseQuery.insert.mock.calls[0][0].body as string;
-    expect(body).toContain("bbfccc7e-73d6-4d19-ab8e-ac069ef622a4");
-    expect(body).toContain("Bruno Gomes");
+    expect(body).toContain(SHADOW_PIX.key);
+    expect(body).toContain(SHADOW_PIX.holder);
   });
 
   it("não menciona PIX em assunto que não é pagamento", async () => {
