@@ -88,6 +88,17 @@ export async function createOrderPreference(params: {
           planSlug: params.order.plan_slug,
         },
         statement_descriptor: "SHADOW",
+        // Somente Pix: remove cartão (crédito/débito/pré-pago), boleto, saldo e caixa eletrônico.
+        payment_methods: {
+          excluded_payment_types: [
+            { id: "credit_card" },
+            { id: "debit_card" },
+            { id: "prepaid_card" },
+            { id: "ticket" },
+            { id: "atm" },
+            { id: "account_money" },
+          ],
+        },
         back_urls: {
           success: `${origin}/pagamento/sucesso?order=${params.order.id}`,
           pending: `${origin}/pagamento/pendente?order=${params.order.id}`,
