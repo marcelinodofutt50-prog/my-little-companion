@@ -1,7 +1,4 @@
-import { getCaktoRenewalCheckout } from "@/lib/cakto-renewal.functions";
 import { toast } from "sonner";
-import { LIFETIME_PROMOTION_PRICE, useLifetimePromotion } from "@/components/LifetimePromotionBanner";
-import { getLifetimePromotionLink } from "@/lib/lifetime-promotion.functions";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -13,40 +10,22 @@ import {
   Copy,
   ExternalLink,
   Loader2,
-  Receipt,
   ShieldCheck,
   Sparkles,
   Zap,
 } from "lucide-react";
 import { listMyOrders } from "@/lib/orders.functions";
 import { saveCheckoutProfile } from "@/lib/checkout-profile.functions";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { createMercadoPagoCheckout } from "@/lib/mercadopago.functions";
 import { PaymentTestModeBanner } from "@/components/PaymentTestModeBanner";
 import { cn } from "@/lib/utils";
 
-const CAKTO_OFFERS = {
-  "login-30d": {
-    url: "https://pay.cakto.com.br/haxjxbp_1331078",
-    amount: 750,
-    label: "Assinatura mensal",
-    cadence: "/mês",
-  },
-  "login-lifetime": {
-    url: "https://pay.cakto.com.br/339nu9w_1331894",
-    amount: 1700,
-    label: "Plano Vitalício",
-    cadence: "",
-  },
+// Preços de referência usados só para exibição (resumo / upsell). A cobrança
+// real sai sempre do valor canônico do pedido (order.amount), conferido no
+// servidor antes de abrir o Mercado Pago.
+const PLAN_PRICES = {
+  "login-30d": { amount: 750 },
+  "login-lifetime": { amount: 1700 },
 } as const;
 
 export const Route = createFileRoute("/pagamento/checkout")({
@@ -59,10 +38,10 @@ export const Route = createFileRoute("/pagamento/checkout")({
       {
         name: "description",
         content:
-          "Pague seu plano Shadow pela Cakto. A equipe entrega a licença após confirmar o pagamento.",
+          "Pague seu plano Shadow pelo Mercado Pago (Pix, cartão ou boleto). A licença é liberada após a confirmação do pagamento.",
       },
       { property: "og:title", content: "Pagamento seguro — Shadow" },
-      { property: "og:description", content: "Pague seu plano Shadow no checkout da Cakto." },
+      { property: "og:description", content: "Pague seu plano Shadow com segurança pelo Mercado Pago." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -135,6 +114,7 @@ function CheckoutPage() {
   const [touched, setTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [paying, setPaying] = useState(false);
   const { data: orders } = useQuery({
     queryKey: ["my-orders-checkout"],
     queryFn: () => listMyOrders({ data: {} }),
@@ -142,42 +122,23 @@ function CheckoutPage() {
   });
 
   const current = useMemo(() => orders?.find((o) => o.id === order) ?? null, [orders, order]);
-  const caktoOffer =
-    current?.plan_slug === "login-30d" || current?.plan_slug === "login-lifetime"
-      ? CAKTO_OFFERS[current.plan_slug]
-      : null;
-  const isServerRenewal = current?.plan_slug === "server-monthly" || current?.plan_slug === "server-monthly-legacy";
-  const { data: renewalOffer, isError: renewalError, refetch: retryRenewal } = useQuery({
-    queryKey: ["cakto-renewal", current?.id],
-    queryFn: () => getCaktoRenewalCheckout({ data: { orderId: current!.id, open: false } }),
-    enabled: isServerRenewal,
-  });
-  const availableCaktoOffer =
-    current && caktoOffer && current.amount === caktoOffer.amount &&
-    ["created", "pending"].includes(current.status)
-      ? caktoOffer
-      : isServerRenewal ? renewalOffer ?? null : null;
-  const { active: promotionActive } = useLifetimePromotion(current?.plan_slug === "login-lifetime");
-  const promotionalCheckout = promotionActive && availableCaktoOffer === CAKTO_OFFERS["login-lifetime"];
-  const [openingPromotion, setOpeningPromotion] = useState(false);
 
-  async function openSpecialCaktoCheckout() {
-    setOpeningPromotion(true);
+  async function payWithMercadoPago() {
+    if (!current) return;
+    setPaying(true);
     try {
-      const url = isServerRenewal && current
-        ? (await getCaktoRenewalCheckout({ data: { orderId: current.id, open: true } }))?.url
-        : await getLifetimePromotionLink();
-      if (!url) {
-        toast.info(isServerRenewal
-          ? "Este pedido deixou de ser elegível para renovação pela Cakto."
-          : "A promoção acabou. Confira o valor atualizado antes de continuar.");
+      const res = await createMercadoPagoCheckout({
+        data: { orderId: current.id, returnOrigin: window.location.origin },
+      });
+      if (res && "url" in res && res.url) {
+        window.location.assign(res.url);
         return;
       }
-      window.location.assign(url);
+      toast.error((res && "error" in res && res.error) || "Não foi possível abrir o Mercado Pago.");
     } catch {
-      toast.error("Não foi possível abrir a oferta. Tente novamente.");
+      toast.error("Não foi possível abrir o Mercado Pago. Tente novamente.");
     } finally {
-      setOpeningPromotion(false);
+      setPaying(false);
     }
   }
 
@@ -228,7 +189,7 @@ function CheckoutPage() {
 
   return (
     <main className="min-h-screen bg-background">
-      <PaymentTestModeBanner anyProviderActive={false} />
+      <PaymentTestModeBanner anyProviderActive={true} />
 
       <div className="mx-auto w-full max-w-5xl px-4 py-8">
         <Link
@@ -241,7 +202,7 @@ function CheckoutPage() {
         <header className="mb-6">
           <h1 className="font-display text-3xl font-bold tracking-tight">Pagamento seguro</h1>
           <p className="mt-1.5 flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
-            <ShieldCheck className="h-3.5 w-3.5 text-neon" /> Processado pelo provedor de pagamento — o Shadow nunca
+            <ShieldCheck className="h-3.5 w-3.5 text-neon" /> Processado pelo Mercado Pago — o Shadow nunca
             guarda dados do seu cartão.
           </p>
         </header>
@@ -395,142 +356,43 @@ function CheckoutPage() {
 
               {/* Passo 2 — pagamento */}
               <section className="rounded-2xl border border-border bg-card/60 p-4 sm:p-5">
-                <StepHeader n={2} title="Como você quer pagar?" subtitle="Escolha o meio de pagamento." />
+                <StepHeader n={2} title="Como você quer pagar?" subtitle="Pagamento seguro pelo Mercado Pago (Pix, cartão ou boleto)." />
 
-                {isServerRenewal && renewalOffer === null && !renewalError && (
-                  <div className="mt-4 rounded-lg border border-border p-3 text-sm text-muted-foreground">
-                    A Cakto não está disponível para este pedido. Se ele foi aberto com um valor antigo,
-                    <Link to="/renovar-servidor" className="ml-1 font-semibold text-foreground underline">
-                      volte à renovação e selecione o login novamente
-                    </Link>.
-                  </div>
-                )}
-                {renewalError && (
-                  <div role="alert" className="mt-4 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                    Não foi possível verificar a renovação pela Cakto.
-                    <button type="button" className="font-semibold underline" onClick={() => void retryRenewal()}>
-                      Tentar novamente
-                    </button>
-                  </div>
-                )}
-                <div className={cn("mt-4 grid gap-3", availableCaktoOffer && "sm:grid-cols-2")}>
-                  {availableCaktoOffer && (
-                    <div className="flex flex-col rounded-xl border border-emerald-500/40 bg-emerald-500/5 p-4">
-                      <div className="flex items-center gap-3">
-                        <div className="grid size-14 shrink-0 place-items-center rounded-xl border border-emerald-500/15 bg-background">
-                          <img src="/assets/cakto-brand.svg" alt="" width={36} height={36} className="size-9" />
-                        </div>
-                        <div>
-                          <p className="font-semibold text-foreground">Cakto</p>
-                          <p className="text-xs text-muted-foreground">{availableCaktoOffer.label}</p>
-                        </div>
-                      </div>
-                      <p className="mt-4 text-xl font-bold tracking-tight text-foreground">
-                        {promotionalCheckout && (
-                          <s className="mr-2 text-sm font-medium text-muted-foreground">{brl(availableCaktoOffer.amount)}</s>
-                        )}
-                        {brl(promotionalCheckout ? LIFETIME_PROMOTION_PRICE : availableCaktoOffer.amount)}
-                        {availableCaktoOffer.cadence && (
-                          <span className="ml-1 text-sm font-medium text-muted-foreground">{availableCaktoOffer.cadence}</span>
-                        )}
-                      </p>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {isServerRenewal ? "Renovação do login selecionado pelo suporte." : "Licença ativada pela equipe em poucos minutos após o pagamento."}
-                      </p>
-                      <AlertDialog key={promotionalCheckout ? "promotion" : "standard"}>
-                        <AlertDialogTrigger asChild>
-                          <button
-                            type="button"
-                            disabled={!confirmed}
-                            className="mt-4 flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-3 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-60"
-                          >
-                            <ExternalLink className="size-4" aria-hidden="true" />
-                            Pagar com Cakto
-                          </button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>{isServerRenewal ? "Atenção à renovação do servidor" : "Como funciona a ativação"}</AlertDialogTitle>
-                            <AlertDialogDescription>
-                              {isServerRenewal ? (
-                                <>A Cakto cobra a cada 30 dias. A renovação do seu login é manual. A cada pagamento, abra
-                                um ticket no suporte e envie o comprovante e o número do pedido <strong>#{order.slice(0, 8)}</strong>.</>
-                              ) : (
-                                <>Assim que você paga pela Cakto, a equipe ativa sua licença — normalmente em poucos minutos.
-                                Para confirmar a ativação, envie o comprovante e o número do pedido <strong>#{order.slice(0, 8)}</strong> no suporte.</>
-                              )}
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>Voltar</AlertDialogCancel>
-                            {promotionalCheckout || isServerRenewal ? (
-                              <AlertDialogAction
-                                disabled={openingPromotion}
-                                onClick={(event) => {
-                                  event.preventDefault();
-                                  void openSpecialCaktoCheckout();
-                                }}
-                              >
-                                {openingPromotion ? "Abrindo Cakto…" : promotionalCheckout ? `Continuar para a Cakto · ${brl(LIFETIME_PROMOTION_PRICE)}` : "Continuar para a Cakto"}
-                              </AlertDialogAction>
-                            ) : (
-                              <AlertDialogAction asChild>
-                                <a href={availableCaktoOffer.url ?? undefined}>Continuar para a Cakto</a>
-                              </AlertDialogAction>
-                            )}
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
-                      {!confirmed && (
-                        <p className="mt-2 text-xs text-muted-foreground">Conclua o cadastro acima para pagar.</p>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="flex flex-col rounded-xl border border-border bg-muted/25 p-4">
+                <div className="mt-4">
+                  <div className="flex flex-col rounded-xl border border-sky-500/40 bg-sky-500/5 p-4">
                     <div className="flex items-center gap-3">
-                      <div className="relative grid h-14 w-24 shrink-0 place-items-center overflow-hidden rounded-lg bg-white">
-                        <img src="/assets/logo-mercadopago-maintenance.png" alt="" width={88} height={88} className="size-[88px] max-w-none" />
-                        <span className="absolute inset-x-0 top-1/2 -translate-y-1/2 bg-amber-400 py-0.5 text-center text-[9px] font-bold uppercase tracking-wide text-black">
-                          Manutenção
-                        </span>
+                      <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-sky-500/15 bg-white">
+                        <img src="/assets/logo-mercadopago-maintenance.png" alt="" width={40} height={40} className="size-10" />
                       </div>
-                      <p className="text-sm font-semibold text-foreground">Mercado Pago</p>
+                      <div>
+                        <p className="font-semibold text-foreground">Mercado Pago</p>
+                        <p className="text-xs text-muted-foreground">Pix, cartão de crédito ou boleto</p>
+                      </div>
                     </div>
-                    <p className="mb-4 mt-4 text-sm text-muted-foreground">Pagamento temporariamente indisponível.</p>
+                    <p className="mt-4 text-xl font-bold tracking-tight text-foreground">
+                      {current ? brl(current.amount) : "—"}
+                    </p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Você paga no ambiente seguro do Mercado Pago e a licença é liberada automaticamente após a confirmação.
+                    </p>
                     <button
                       type="button"
-                      disabled
-                      className="mt-auto min-h-10 w-full cursor-not-allowed rounded-lg border border-border bg-background/60 px-3 py-2.5 text-sm font-medium text-muted-foreground"
+                      disabled={!confirmed || paying}
+                      onClick={() => void payWithMercadoPago()}
+                      className="mt-4 flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-sky-600 px-3 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-sky-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      Indisponível
+                      {paying ? (
+                        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <ExternalLink className="size-4" aria-hidden="true" />
+                      )}
+                      {paying ? "Abrindo Mercado Pago…" : "Pagar com Mercado Pago"}
                     </button>
+                    {!confirmed && (
+                      <p className="mt-2 text-xs text-muted-foreground">Conclua o cadastro acima para pagar.</p>
+                    )}
                   </div>
                 </div>
-
-                {/* Não perca a venda quando a Cakto não está disponível p/ este pedido */}
-                {!availableCaktoOffer && !isServerRenewal && (
-                  <div className="mt-3 rounded-lg border border-cyan/30 bg-cyan/5 p-3">
-                    <p className="text-sm font-semibold text-foreground">Prefere outro meio de pagamento?</p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Você também pode pagar com cripto (BTC, ETH ou USDT) ou falar com o suporte para liberar outra forma de pagamento para este pedido.
-                    </p>
-                    <div className="mt-2.5 flex flex-wrap gap-2">
-                      <Link
-                        to="/crypto"
-                        className="inline-flex items-center gap-1.5 rounded-md border border-cyan/40 bg-cyan/10 px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-cyan transition hover:bg-cyan/20"
-                      >
-                        Pagar com cripto
-                      </Link>
-                      <Link
-                        to="/suporte"
-                        className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-muted-foreground transition hover:text-foreground"
-                      >
-                        Falar com o suporte
-                      </Link>
-                    </div>
-                  </div>
-                )}
               </section>
             </div>
 
@@ -542,11 +404,8 @@ function CheckoutPage() {
                 </p>
                 {current && (
                   <p className="mt-1 font-mono text-2xl font-bold text-neon">
-                    {brl(promotionalCheckout ? LIFETIME_PROMOTION_PRICE : current.amount)}
+                    {brl(current.amount)}
                   </p>
-                )}
-                {promotionalCheckout && (
-                  <p className="mt-1 text-xs text-muted-foreground">Valor promocional no checkout da Cakto.</p>
                 )}
                 <button
                   type="button"
@@ -566,27 +425,9 @@ function CheckoutPage() {
                 </button>
               </div>
 
-              {/* Já pagou pela Cakto? Caminho direto pra enviar o comprovante (ativação manual) */}
-              {availableCaktoOffer && (
-                <Link
-                  to="/obrigado"
-                  className="flex items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4 transition-colors hover:border-emerald-500/50"
-                >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
-                    <Receipt className="h-5 w-5" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold text-foreground">Já pagou? Enviar comprovante</span>
-                    <span className="mt-0.5 block font-mono text-[11px] leading-relaxed text-muted-foreground">
-                      Anexe o comprovante e ative mais rápido — sem abrir ticket.
-                    </span>
-                  </span>
-                </Link>
-              )}
-
               <ul className="space-y-2.5 rounded-xl border border-border bg-card/40 p-4">
-                <Perk icon={Zap}>{isServerRenewal ? "Renovação manual após confirmação do pagamento" : "Ativação em poucos minutos pela equipe após o pagamento"}</Perk>
-                <Perk icon={BadgeCheck}>{isServerRenewal ? "Você mantém o login selecionado" : "A equipe informa os dados de acesso após a confirmação"}</Perk>
+                <Perk icon={Zap}>Liberação automática após a confirmação do pagamento</Perk>
+                <Perk icon={BadgeCheck}>Os dados de acesso aparecem no seu painel após a confirmação</Perk>
                 <Perk icon={ShieldCheck}>Ambiente seguro — não guardamos dados de cartão</Perk>
                 <Perk icon={Sparkles}>Suporte humano no Telegram 7 dias por semana</Perk>
               </ul>
@@ -597,7 +438,7 @@ function CheckoutPage() {
                   <ShieldCheck className="h-4 w-4" /> Garantia de 7 dias
                 </p>
                 <p className="mt-2 font-mono text-[11px] leading-relaxed text-muted-foreground">
-                  Se a licença não for entregue, você solicita o reembolso direto pelo painel. O pagamento acontece em ambiente externo — o Shadow nunca guarda os dados do seu cartão.
+                  Se a licença não for entregue, você solicita o reembolso direto pelo painel. O pagamento acontece no Mercado Pago — o Shadow nunca guarda os dados do seu cartão.
                 </p>
               </div>
 
@@ -606,10 +447,10 @@ function CheckoutPage() {
                 <div className="rounded-xl border border-primary/30 bg-primary/5 p-4">
                   <p className="font-mono text-[10px] uppercase tracking-wider text-primary">// upgrade sugerido</p>
                   <p className="mt-1.5 text-sm font-semibold text-foreground">
-                    Vitalício por {brl(CAKTO_OFFERS["login-lifetime"].amount)} — pagamento único
+                    Vitalício por {brl(PLAN_PRICES["login-lifetime"].amount)} — pagamento único
                   </p>
                   <p className="mt-1 font-mono text-[11px] leading-relaxed text-muted-foreground">
-                    Custa o mesmo que {Math.ceil(CAKTO_OFFERS["login-lifetime"].amount / CAKTO_OFFERS["login-30d"].amount)} meses do plano mensal, mas você paga uma vez só, sem renovação, e recebe as atualizações 4.6+ pra sempre.
+                    Custa o mesmo que {Math.ceil(PLAN_PRICES["login-lifetime"].amount / PLAN_PRICES["login-30d"].amount)} meses do plano mensal, mas você paga uma vez só, sem renovação, e recebe as atualizações 4.6+ pra sempre.
                   </p>
                   <Link
                     to="/planos"
