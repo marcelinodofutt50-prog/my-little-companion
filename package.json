@@ -14,6 +14,7 @@
     "build:ci": "bun run validate-assets && bun run security-gate && vitest run && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:prod-audit": "RUN_PROD_AUDIT=1 vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",
     "format": "prettier --write .",

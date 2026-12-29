@@ -1,6 +1,15 @@
 import { describe, it, expect, vi } from 'vitest';
 import { krakenInputSchema, krakenHandler } from '../kraken.functions';
 
+// O handler registra um log tático via supabaseAdmin. Em teste não há banco
+// nem variáveis de ambiente, então mockamos o client admin para validar a
+// lógica do handler sem depender de infraestrutura.
+vi.mock('@/integrations/supabase/client.server', () => ({
+  supabaseAdmin: {
+    from: () => ({ insert: async () => ({ error: null }) }),
+  },
+}));
+
 describe('Kraken Control Functions', () => {
   describe('krakenInputSchema', () => {
     it('should validate a valid command', () => {
