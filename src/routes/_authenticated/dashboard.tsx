@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { Clock, Copy, LifeBuoy, Sparkles, Activity, Server, Ticket, Download, KeyRound, PackageOpen, Inbox, ExternalLink, Eye, EyeOff, Video, RefreshCw, Users, Store, Gift, ArrowRight, ChevronDown, Trash2, AlertTriangle } from 'lucide-react'
+import { Clock, Copy, LifeBuoy, Sparkles, Activity, Server, Ticket, Download, KeyRound, PackageOpen, Inbox, ExternalLink, Eye, EyeOff, Video, RefreshCw, Users, Store, Gift, ArrowRight, ChevronDown, Trash2, AlertTriangle, Receipt } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ReferralsWidget } from "@/components/ReferralsWidget";
 import { HelpCenterWidget } from "@/components/HelpCenterWidget";
@@ -8,6 +8,7 @@ import { SiteUpdatesSection } from "@/components/SiteUpdatesSection";
 import { SupportFloatingWidget } from "@/components/SupportFloatingWidget";
 import { PromotionsWidget } from "@/components/PromotionsWidget";
 import { StaffDeskCard } from "@/components/staff/StaffDeskCard";
+import { OrderHistory } from "@/components/OrderHistory";
 
 
 import { useTheme } from '@/lib/theme'
@@ -1133,6 +1134,16 @@ function DashboardPage() {
                   <Link to="/presentes" className="absolute inset-0 z-10" />
                 </div>
               </div>
+
+              <section id="historico" tabIndex={-1} className="enterprise-surface scroll-mt-6 overflow-hidden" aria-labelledby="historico-title">
+                <div className="flex items-center justify-between border-b border-border/50 px-5 py-4">
+                  <div><h2 id="historico-title" className="font-mono text-sm font-bold uppercase">Histórico de compras</h2><p className="mt-1 text-xs text-muted-foreground">Todos os seus pedidos e entregas</p></div>
+                  <Receipt className="h-5 w-5 text-primary" />
+                </div>
+                <div className="p-5">
+                  <OrderHistory />
+                </div>
+              </section>
 
               <SiteUpdatesSection />
 

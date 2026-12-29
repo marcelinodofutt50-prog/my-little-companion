@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { PurchaseReceiptForm } from '@/components/PurchaseReceiptForm';
 import { listMyOrders, type MyOrder } from '@/lib/orders.functions';
 import { useServerFn } from '@tanstack/react-start';
+import { checkCommunityContent } from "@/lib/ban-rules";
 
 export const Route = createFileRoute("/_authenticated/clientes-chat")({
   head: () => ({
@@ -146,6 +147,13 @@ function CustomerChatPage() {
   async function send() {
     const content = text.trim();
     if (!content || sendLock.current || loadingMessages || loadError) return;
+    // Mesmo filtro da Comunidade: nada de vender acesso, divulgar preços,
+    // contatos externos ou links no chat entre clientes.
+    const verdict = checkCommunityContent(content);
+    if (!verdict.ok) {
+      toast.error(`Mensagem bloqueada (${verdict.reason}). É proibido vender acesso, divulgar preços, contatos externos ou links aqui.`);
+      return;
+    }
     sendLock.current = true;
     setSending(true);
     try {

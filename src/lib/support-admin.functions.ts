@@ -225,13 +225,22 @@ export const adminSupportStats = createServerFn({ method: "GET" })
     if (error) throw new Error(`[support_messages] ${error.code ?? ""} ${error.message}`);
     // A fila atual vem dos tickets abertos, não da amostra de 24h usada no
     // tempo médio. Assim tickets antigos continuam contando e encerrados saem.
-    const { count: waitingNow, error: waitingError } = await supabaseAdmin
+    // O PostgREST não compara duas colunas num filtro (um "col.gt.outra_col"
+    // vira comparação com a string literal e estoura um 400), então buscamos
+    // os tickets abertos e decidimos em memória quem está aguardando retorno:
+    // a equipe nunca respondeu, ou a última mensagem do cliente é mais recente
+    // que a última da equipe.
+    const { data: openThreads, error: waitingError } = await supabaseAdmin
       .from("support_threads")
-      .select("id", { count: "exact", head: true })
+      .select("last_customer_message_at, last_staff_message_at")
       .neq("status", "closed")
       .not("last_customer_message_at", "is", null)
-      .or("last_staff_message_at.is.null,last_customer_message_at.gt.last_staff_message_at");
+      .limit(5000);
     if (waitingError) throw new Error("Não foi possível contar os tickets aguardando retorno.");
+    const waitingNow = (openThreads ?? []).filter((t: any) => {
+      if (!t.last_staff_message_at) return true;
+      return new Date(t.last_customer_message_at).getTime() > new Date(t.last_staff_message_at).getTime();
+    }).length;
     const hourly = Array.from({ length: 24 }, (_, i) => {
       const d = new Date(since.getTime() + (i + 1) * 3600_000);
       return { hour: `${String(d.getHours()).padStart(2, "0")}h`, clientes: 0, equipe: 0 };
