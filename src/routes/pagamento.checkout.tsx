@@ -15,6 +15,7 @@ import {
   Zap,
 } from "lucide-react";
 import { listMyOrders } from "@/lib/orders.functions";
+import { getMyProfile } from "@/lib/profile.functions";
 import { saveCheckoutProfile } from "@/lib/checkout-profile.functions";
 import { createMercadoPagoCheckout } from "@/lib/mercadopago.functions";
 import { PaymentTestModeBanner } from "@/components/PaymentTestModeBanner";
@@ -38,7 +39,7 @@ export const Route = createFileRoute("/pagamento/checkout")({
       {
         name: "description",
         content:
-          "Pague seu plano Shadow pelo Mercado Pago (Pix, cartão ou boleto). A licença é liberada após a confirmação do pagamento.",
+          "Pague seu plano Shadow via Pix pelo Mercado Pago. A licença é liberada automaticamente após a confirmação do pagamento.",
       },
       { property: "og:title", content: "Pagamento seguro — Shadow" },
       { property: "og:description", content: "Pague seu plano Shadow com segurança pelo Mercado Pago." },
@@ -72,6 +73,36 @@ const EMPTY: Survey = {
 
 const SOURCES = ["Telegram", "Indicação de amigo", "Instagram / TikTok", "Google", "YouTube", "Outro"];
 
+/** Chave estável por navegador para repreencher o cadastro em compras futuras. */
+const LAST_SURVEY_KEY = "shadow:checkout-survey:last";
+
+/** Converte o checkout_profile salvo (snake_case) para o formato do formulário. */
+function surveyFromSaved(
+  p:
+    | {
+        full_name?: string | null;
+        contact?: string | null;
+        first_time?: boolean | null;
+        referred?: boolean | null;
+        referrer?: string | null;
+        source?: string | null;
+      }
+    | null
+    | undefined,
+): Partial<Survey> {
+  if (!p) return {};
+  const asYesNo = (b: boolean | null | undefined): "sim" | "nao" | "" =>
+    b === true ? "sim" : b === false ? "nao" : "";
+  return {
+    fullName: p.full_name ?? "",
+    contact: p.contact ?? "",
+    firstTime: asYesNo(p.first_time),
+    referred: asYesNo(p.referred),
+    referrer: p.referrer ?? "",
+    source: p.source ?? "",
+  };
+}
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 
 function contactKind(v: string): "email" | "phone" | null {
@@ -92,9 +123,8 @@ function validate(s: Survey): Partial<Record<keyof Survey, string>> {
   if (!s.contact.trim()) e.contact = "Informe um e-mail ou telefone para contato.";
   else if (!contactKind(s.contact)) e.contact = "E-mail inválido ou telefone com DDD incompleto.";
 
-  if (!s.firstTime) e.firstTime = "Escolha uma opção.";
-  if (!s.referred) e.referred = "Escolha uma opção.";
-  else if (s.referred === "sim" && s.referrer.trim().length < 2)
+  // "primeira compra?" e "alguém te indicou?" são opcionais (menos atrito).
+  if (s.referred === "sim" && s.referrer.trim().length < 2)
     e.referrer = "Diga quem te indicou (apelido, @user ou código).";
 
   if (!s.consent) e.consent = "É necessário aceitar o uso dos dados para continuar.";
@@ -115,10 +145,16 @@ function CheckoutPage() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
+  const [didSeed, setDidSeed] = useState(false);
   const { data: orders } = useQuery({
     queryKey: ["my-orders-checkout"],
     queryFn: () => listMyOrders({ data: {} }),
     staleTime: 60 * 1000,
+  });
+  const { data: profile } = useQuery({
+    queryKey: ["my-profile-checkout"],
+    queryFn: () => getMyProfile(),
+    staleTime: 5 * 60 * 1000,
   });
 
   const current = useMemo(() => orders?.find((o) => o.id === order) ?? null, [orders, order]);
@@ -145,15 +181,60 @@ function CheckoutPage() {
   const errors = validate(survey);
   const set = (patch: Partial<Survey>) => setSurvey((s) => ({ ...s, ...patch }));
 
+  // Pré-preenche o cadastro para o cliente não redigitar tudo a cada compra.
+  // Prioridade: (1) rascunho deste pedido; (2) cadastro do último pedido;
+  // (3) último cadastro salvo neste navegador; (4) nome/e-mail do perfil.
+  // O consentimento LGPD nunca é pré-marcado — o cliente confirma a cada compra.
   useEffect(() => {
-    if (!storageKey) return;
-    try {
-      const raw = window.localStorage.getItem(storageKey);
-      if (raw) setSurvey({ ...EMPTY, ...JSON.parse(raw) });
-    } catch {
-      /* ignore */
+    if (didSeed) return;
+
+    // (1) rascunho em andamento deste mesmo pedido (inclui consentimento)
+    if (storageKey) {
+      try {
+        const raw = window.localStorage.getItem(storageKey);
+        if (raw) {
+          setSurvey({ ...EMPTY, ...JSON.parse(raw) });
+          setDidSeed(true);
+          return;
+        }
+      } catch {
+        /* ignore */
+      }
     }
-  }, [storageKey]);
+
+    // as demais fontes precisam das consultas resolvidas
+    if (orders === undefined || profile === undefined) return;
+
+    let seed: Partial<Survey> | null = null;
+
+    // (2) cadastro do pedido mais recente que já tenha um
+    const prior = orders.find((o) => o.checkout_profile);
+    if (prior?.checkout_profile) seed = surveyFromSaved(prior.checkout_profile);
+
+    // (3) último cadastro salvo neste navegador
+    if (!seed) {
+      try {
+        const raw = window.localStorage.getItem(LAST_SURVEY_KEY);
+        if (raw) seed = JSON.parse(raw) as Partial<Survey>;
+      } catch {
+        /* ignore */
+      }
+    }
+
+    // (4) nome/e-mail do perfil + inferir "primeira compra" pelo histórico
+    if (!seed && profile) {
+      const everBought = orders.some((o) => o.stage === "delivered" || o.stage === "paid");
+      seed = {
+        fullName: profile.full_name || profile.display_name || "",
+        contact: profile.email || "",
+        firstTime: everBought ? "nao" : "sim",
+      };
+    }
+
+    // consentimento sempre começa desmarcado (LGPD)
+    if (seed) setSurvey({ ...EMPTY, ...seed, consent: false });
+    setDidSeed(true);
+  }, [didSeed, storageKey, orders, profile]);
 
   async function confirmSurvey() {
     setTouched(true);
@@ -167,8 +248,8 @@ function CheckoutPage() {
           fullName: survey.fullName.trim(),
           contact: survey.contact.trim(),
           contactKind: contactKind(survey.contact)!,
-          firstTime: survey.firstTime as "sim" | "nao",
-          referred: survey.referred as "sim" | "nao",
+          firstTime: survey.firstTime ? (survey.firstTime as "sim" | "nao") : undefined,
+          referred: survey.referred ? (survey.referred as "sim" | "nao") : undefined,
           referrer: survey.referrer.trim(),
           source: survey.source,
           lgpdConsent: true,
@@ -177,6 +258,8 @@ function CheckoutPage() {
       if (!res?.ok) throw new Error(res?.error ?? "Não foi possível salvar seu cadastro.");
       try {
         if (storageKey) window.localStorage.setItem(storageKey, JSON.stringify(survey));
+        // cópia estável (sem consentimento) para repreencher futuras compras
+        window.localStorage.setItem(LAST_SURVEY_KEY, JSON.stringify({ ...survey, consent: false }));
       } catch {
         /* ignore */
       }
@@ -229,8 +312,12 @@ function CheckoutPage() {
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <Chip>{survey.fullName}</Chip>
                     <Chip>{survey.contact}</Chip>
-                    <Chip>{survey.firstTime === "sim" ? "Primeira compra" : "Já é cliente"}</Chip>
-                    <Chip>{survey.referred === "sim" ? `Indicado por ${survey.referrer}` : "Sem indicação"}</Chip>
+                    {survey.firstTime && (
+                      <Chip>{survey.firstTime === "sim" ? "Primeira compra" : "Já é cliente"}</Chip>
+                    )}
+                    {survey.referred && (
+                      <Chip>{survey.referred === "sim" ? `Indicado por ${survey.referrer}` : "Sem indicação"}</Chip>
+                    )}
                     {survey.source && <Chip>{survey.source}</Chip>}
                     <button
                       type="button"
@@ -248,6 +335,7 @@ function CheckoutPage() {
                         onChange={(e) => set({ fullName: e.target.value })}
                         placeholder="Ex: João da Silva"
                         maxLength={80}
+                        autoComplete="name"
                         aria-invalid={Boolean(touched && errors.fullName)}
                         className={inputCls(Boolean(touched && errors.fullName))}
                       />
@@ -263,12 +351,13 @@ function CheckoutPage() {
                         onChange={(e) => set({ contact: e.target.value })}
                         placeholder="voce@email.com ou (11) 90000-0000"
                         maxLength={120}
+                        autoComplete="email"
                         aria-invalid={Boolean(touched && errors.contact)}
                         className={inputCls(Boolean(touched && errors.contact))}
                       />
                     </Field>
 
-                    <Field label="É sua primeira compra no Shadow?" required error={touched ? errors.firstTime : undefined}>
+                    <Field label="É sua primeira compra no Shadow? (opcional)">
                       <div className="flex gap-2">
                         <Toggle active={survey.firstTime === "sim"} onClick={() => set({ firstTime: "sim" })}>
                           Sim, é a primeira
@@ -280,9 +369,8 @@ function CheckoutPage() {
                     </Field>
 
                     <Field
-                      label="Alguém te indicou?"
-                      required
-                      error={touched ? errors.referred ?? errors.referrer : undefined}
+                      label="Alguém te indicou? (opcional)"
+                      error={touched ? errors.referrer : undefined}
                     >
                       <div className="flex gap-2">
                         <Toggle active={survey.referred === "sim"} onClick={() => set({ referred: "sim" })}>
@@ -356,7 +444,7 @@ function CheckoutPage() {
 
               {/* Passo 2 — pagamento */}
               <section className="rounded-2xl border border-border bg-card/60 p-4 sm:p-5">
-                <StepHeader n={2} title="Como você quer pagar?" subtitle="Pagamento seguro pelo Mercado Pago (Pix, cartão ou boleto)." />
+                <StepHeader n={2} title="Como você quer pagar?" subtitle="Pagamento via Pix no ambiente seguro do Mercado Pago." />
 
                 <div className="mt-4">
                   <div className="flex flex-col rounded-xl border border-sky-500/40 bg-sky-500/5 p-4">
@@ -366,7 +454,7 @@ function CheckoutPage() {
                       </div>
                       <div>
                         <p className="font-semibold text-foreground">Mercado Pago</p>
-                        <p className="text-xs text-muted-foreground">Pix, cartão de crédito ou boleto</p>
+                        <p className="text-xs text-muted-foreground">Pix — aprovação na hora</p>
                       </div>
                     </div>
                     <p className="mt-4 text-xl font-bold tracking-tight text-foreground">

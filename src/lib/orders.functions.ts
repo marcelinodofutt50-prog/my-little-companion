@@ -15,6 +15,16 @@ export type MyOrder = {
   delivered_at: string | null;
   is_gift: boolean;
   gift_to: string | null;
+  /** Cadastro rápido salvo neste pedido (para pré-preencher compras futuras). */
+  checkout_profile: {
+    full_name: string | null;
+    contact: string | null;
+    contact_kind: "email" | "phone" | null;
+    first_time: boolean | null;
+    referred: boolean | null;
+    referrer: string | null;
+    source: string | null;
+  } | null;
   stage: "pending" | "paid" | "processing" | "delivered" | "failed" | "refunded";
 };
 
@@ -84,6 +94,7 @@ export const listMyOrders = createServerFn({ method: "GET" })
         delivered_at: deliveredAt,
         is_gift: !!meta?.gift,
         gift_to: meta?.gift?.to_email ?? meta?.gift?.email ?? null,
+        checkout_profile: (meta?.checkout_profile ?? null),
         stage: stageOf(o.status, !!deliveredAt),
       } satisfies MyOrder;
     });
