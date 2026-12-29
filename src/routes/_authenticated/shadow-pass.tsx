@@ -854,13 +854,13 @@ function ShadowPassPage() {
                         <span className="text-[8px] text-muted-foreground font-mono">
                           {formatDistanceToNow(new Date(msg.created_at), { addSuffix: true, locale: ptBR })}
                         </span>
-                        {msg.isMine && (
+                        {msg.canDelete && (
                           <button
                             type="button"
                             onClick={() => deleteMessageMutation.mutate({ id: msg.id })}
                             className="text-[8px] text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity font-mono uppercase"
                           >
-                            apagar
+                            {msg.isMine ? "apagar" : "apagar (staff)"}
                           </button>
                         )}
                       </div>

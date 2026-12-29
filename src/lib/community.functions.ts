@@ -44,15 +44,21 @@ export const getCommunityMessages = createServerFn({ method: "GET" })
       list.filter((m) => new Date(m.created_at).getTime() > cutoff).map((m) => m.user_id),
     ).size;
 
+    // Staff (admin/moderador/suporte) pode apagar qualquer mensagem para moderar.
+    const { resolveRoles } = await import("@/lib/roles.server");
+    const { isStaff } = await resolveRoles(context);
+
     const messages = list.map((m) => {
       const p = profileMap.get(m.user_id) || {};
       const meta = (p.metadata as any) || {};
       const anonymous = !!meta.is_anonymous;
+      const isMine = m.user_id === userId;
       return {
         id: m.id,
         content: m.content,
         created_at: m.created_at,
-        isMine: m.user_id === userId,
+        isMine,
+        canDelete: isMine || isStaff,
         anonymous,
         author: anonymous
           ? "Agente Anônimo"
@@ -125,11 +131,13 @@ export const deleteCommunityMessage = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin
-      .from("community_messages")
-      .delete()
-      .eq("id", data.id)
-      .eq("user_id", userId);
+    // Staff (admin, moderador ou suporte) apaga qualquer mensagem para moderar a
+    // comunidade; o cliente comum só apaga a própria.
+    const { resolveRoles } = await import("@/lib/roles.server");
+    const { isStaff } = await resolveRoles(context);
+    let del = supabaseAdmin.from("community_messages").delete().eq("id", data.id);
+    if (!isStaff) del = del.eq("user_id", userId);
+    const { error } = await del;
     if (error) throw new Error(error.message);
     return { ok: true };
   });
