@@ -36,6 +36,7 @@ import { useMoney, UsdNotice } from "@/lib/currency";
 import { createCheckout } from "@/lib/checkout.functions";
 import { siteUrl } from "@/lib/site-url";
 import { validateCoupon, getMyCashbackBalance, listMyLicenses } from "@/lib/license.functions";
+import { pixDiscountApplies, applyPixDiscount } from "@/lib/pix-discount";
 
 import { validateReferralCode } from "@/lib/referrals.functions";
 const shadowLupin = "/assets/shadow-logo-v10.png?v=v8-400";
@@ -1275,7 +1276,11 @@ const PlanCard = memo(function PlanCard({ plan, coupon, cashback, useCash, isLoa
   const { fmt: formatBrl, parts: moneyParts } = useMoney();
   const [showUpgradeConfirm, setShowUpgradeConfirm] = useState<string | null>(null);
   
-  const price = Number(plan.price_brl);
+  const rawPrice = Number(plan.price_brl);
+  const pixApplies = pixDiscountApplies(plan);
+  // Preço base já com o desconto à vista no Pix (loja é só-Pix). Cupom e cashback
+  // empilham sobre este valor, igual à conta do servidor.
+  const price = pixApplies ? applyPixDiscount(rawPrice) : rawPrice;
   const { active: lifetimePromotion } = useLifetimePromotion(lifetimeOfferEnabled && plan.slug === "login-lifetime");
   // Cupom pessoal travado em outro plano não vale aqui — não mostramos desconto falso.
   const appliedCoupon = coupon && (!coupon.plan_slug || coupon.plan_slug === plan.slug) ? coupon : null;
@@ -1416,25 +1421,32 @@ const PlanCard = memo(function PlanCard({ plan, coupon, cashback, useCash, isLoa
             )}
           </p>
         )}
-        {hasBenefit && b.final < price ? (
-          <>
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-xs text-muted-foreground line-through opacity-50">{formatBrl(price)}</span>
-              <span className="rounded bg-primary/20 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-primary animate-pulse">
-                Desconto Ativo
-              </span>
-            </div>
+        {(() => {
+          const finalShown = hasBenefit ? b.final : price;
+          const showStrike = finalShown < rawPrice - 0.001;
+          if (showStrike) {
+            return (
+              <>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-xs text-muted-foreground line-through opacity-50">{formatBrl(rawPrice)}</span>
+                  <span className="rounded bg-primary/20 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-primary animate-pulse">
+                    {hasBenefit ? tr("Desconto Ativo", "Discount on") : tr("5% no Pix", "5% via Pix")}
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-1">
+                  <span className={`font-display font-bold tracking-tighter text-primary ${featured ? "text-6xl" : "text-5xl"}`}>{moneyParts(finalShown).main}</span>
+                  <span className="font-display text-2xl font-bold text-primary">{moneyParts(finalShown).cents}</span>
+                </div>
+              </>
+            );
+          }
+          return (
             <div className="flex items-baseline gap-1">
-              <span className={`font-display font-bold tracking-tighter text-primary ${featured ? "text-6xl" : "text-5xl"}`}>{moneyParts(b.final).main}</span>
-              <span className="font-display text-2xl font-bold text-primary">{moneyParts(b.final).cents}</span>
+              <span className={`font-display font-bold tracking-tighter ${featured ? "text-6xl text-primary" : "text-5xl text-foreground"}`}>{moneyParts(price).main}</span>
+              <span className={`font-display text-2xl font-bold ${featured ? "text-primary" : "text-foreground/90"}`}>{moneyParts(price).cents}</span>
             </div>
-          </>
-        ) : (
-          <div className="flex items-baseline gap-1">
-            <span className={`font-display font-bold tracking-tighter ${featured ? "text-6xl text-primary" : "text-5xl text-foreground"}`}>{moneyParts(price).main}</span>
-            <span className={`font-display text-2xl font-bold ${featured ? "text-primary" : "text-foreground/90"}`}>{moneyParts(price).cents}</span>
-          </div>
-        )}
+          );
+        })()}
       </div>
 
       {meta.features.length > 0 && (

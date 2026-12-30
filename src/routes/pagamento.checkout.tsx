@@ -509,6 +509,12 @@ function CheckoutPage() {
                           <span className="text-muted-foreground line-through">{brl(p.base)}</span>
                         </div>
                       )}
+                      {p.pix_discount > 0 && (
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-muted-foreground">Pix à vista</span>
+                          <span className="font-semibold text-neon">−{brl(p.pix_discount)}</span>
+                        </div>
+                      )}
                       {p.coupon_code && (
                         <div className="flex items-center justify-between text-xs">
                           <span className="text-muted-foreground">Cupom aplicado</span>

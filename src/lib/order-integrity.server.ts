@@ -1,4 +1,5 @@
 import { applyDiscount, clampDiscountPct, evaluateCoupon, MIN_CHARGE_BRL } from "./coupon-rules";
+import { pixDiscountApplies, applyPixDiscount } from "./pix-discount";
 
 type DbClient = any;
 
@@ -44,6 +45,13 @@ export async function validateCanonicalOrderAmount(
   let expectedAmount = Number(plan.price_brl);
   if (!Number.isFinite(expectedAmount) || expectedAmount <= 0) {
     return { ok: false, expectedAmount: 0, actualAmount, reason: "invalid-plan-price", planName: plan.name };
+  }
+
+  // Desconto à vista no Pix: mesma regra e mesmo ponto do checkout
+  // (base, antes de add-ons). Sem isto, pedidos com o desconto seriam
+  // recusados por "amount-mismatch" e a licença não seria entregue.
+  if (pixDiscountApplies(plan)) {
+    expectedAmount = applyPixDiscount(expectedAmount);
   }
 
   const meta = (order.metadata ?? {}) as Record<string, unknown>;
@@ -100,7 +108,7 @@ export async function validateCanonicalOrderAmount(
   return { ok: true, expectedAmount, actualAmount, planName: plan.name };
 }
 
-export const ORDER_INTEGRITY_VERSION = "catalog-price-v3";
+export const ORDER_INTEGRITY_VERSION = "catalog-price-v4-pix";
 
 export async function assertCanonicalOrderAmount(client: DbClient, order: CanonicalOrder) {
   const result = await validateCanonicalOrderAmount(client, order);

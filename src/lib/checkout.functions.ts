@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireCheckoutPlan } from "@/lib/checkout-plan";
+import { pixDiscountApplies, applyPixDiscount } from "./pix-discount";
 
 import { serverRenewalPlanSlug } from "./server-renewal";
 
@@ -85,6 +86,17 @@ export const createCheckout = createServerFn({ method: "POST" })
     }
 
     let amount = Number(plan.price_brl);
+
+    // Desconto à vista no Pix (loja é só-Pix) — nos planos de login de entrada,
+    // sobre o valor base, antes de add-ons/cupom/cashback. A MESMA regra roda na
+    // validação do webhook (order-integrity), senão o valor com desconto seria
+    // recusado por divergência e a licença não cairia.
+    let pixDiscount = 0;
+    if (pixDiscountApplies(plan)) {
+      const discounted = applyPixDiscount(amount);
+      pixDiscount = Number((amount - discounted).toFixed(2));
+      amount = discounted;
+    }
 
     // Soma addons e servidor antecipado se selecionados no simulador
     if (data.includeServer) amount += 450;
@@ -242,6 +254,7 @@ export const createCheckout = createServerFn({ method: "POST" })
       ...(activeBan ? { ban_multiplier: Number(activeBan.price_multiplier) || 1 } : {}),
       price_snapshot: {
         base_brl: Number(plan.price_brl),
+        pix_discount_brl: pixDiscount,
         coupon_code: couponRow?.code ?? null,
         cashback_used_brl: Number(cashbackUsed.toFixed(2)),
         include_server: !!data.includeServer,

@@ -18,6 +18,7 @@ export type MyOrder = {
   /** Detalhamento do preço gravado no pedido (base, cupom, cashback, total). */
   price: {
     base: number;
+    pix_discount: number;
     coupon_code: string | null;
     cashback: number;
     include_server: boolean;
@@ -95,6 +96,7 @@ export const listMyOrders = createServerFn({ method: "GET" })
       const price = snap
         ? {
             base: Number(snap.base_brl ?? 0),
+            pix_discount: Number(snap.pix_discount_brl ?? 0),
             coupon_code: snap.coupon_code ?? null,
             cashback: Number(snap.cashback_used_brl ?? 0),
             include_server: !!snap.include_server,
