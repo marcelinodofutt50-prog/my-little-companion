@@ -13,7 +13,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
   CheckCircle2, Loader2, Tag, Users, X, AlertCircle, ShieldCheck, Zap, Lock,
-  HeadphonesIcon, Sparkles, Crown, Calendar, Clock, Server, Code2, ArrowUpRight, ArrowLeftRight,
+  HeadphonesIcon, Sparkles, Crown, Calendar, Clock, Server, Code2, ArrowUpRight,
   ChevronRight, Check, Minus, Search, Info, CreditCard, Rocket, Shield, AlertTriangle, Bitcoin,
 } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -1153,79 +1153,62 @@ function PlansPage() {
 
 function TierComparison() {
   const { fmt: formatBrl } = useMoney();
-  const plans = [
-    { id: "weekly", name: "4.5.5", accent: "muted" },
-    { id: "monthly", name: "30 dias", accent: "primary" },
-    { id: "serverOld", name: "Membro Antigo", accent: "primary" },
-    { id: "lifetime", name: "Vitalício", accent: "primary", bold: true },
-  ];
+  const check = <Check className="mx-auto h-4 w-4 text-primary" />;
+  const dash = <Minus className="mx-auto h-3.5 w-3.5 text-muted-foreground/40" />;
 
-  const rows: { label: string; weekly: React.ReactNode; monthly: React.ReactNode; serverOld: React.ReactNode; lifetime: React.ReactNode }[] = [
-    { label: "Versão da ferramenta", weekly: "Shadow 4.5.5", monthly: "Shadow 4.5.7", serverOld: "Infra v4.6", lifetime: "Shadow 4.6+" },
-    { label: "Bypass Play Protect (BTmob nativo)", weekly: <Minus className="mx-auto h-3.5 w-3.5 text-muted-foreground" />, monthly: <Check className="mx-auto h-4 w-4 text-primary" />, serverOld: <Check className="mx-auto h-4 w-4 text-primary" />, lifetime: <Check className="mx-auto h-4 w-4 text-primary" /> },
-    { label: "Manutenção Mensal", weekly: <Minus className="mx-auto h-3.5 w-3.5 text-muted-foreground" />, monthly: `${formatBrl(450)}`, serverOld: `${formatBrl(450)}`, lifetime: `${formatBrl(450)}` },
-    { label: "Duração", weekly: "7 dias", monthly: "30 dias", serverOld: "Até dia 20", lifetime: "Vitalícia" },
-    { label: "Opção Anual (-20%)", weekly: "N/A", monthly: <Check className="mx-auto h-4 w-4 text-primary" />, serverOld: "N/A", lifetime: "Pagam. Único" },
-    { label: "Upgrade v4.6", weekly: "Não", monthly: `${formatBrl(600)}`, serverOld: "Incluso", lifetime: "Nativo" },
-  ];
+  const cols = [
+    { id: "w", name: "7 dias", hint: "Pra testar" },
+    { id: "m", name: "30 dias", hint: "Mais popular" },
+    { id: "l", name: "Vitalício", hint: "Melhor valor", top: true },
+  ] as const;
 
+  const rows: { label: string; w: React.ReactNode; m: React.ReactNode; l: React.ReactNode }[] = [
+    { label: "Preço", w: formatBrl(450), m: formatBrl(750), l: formatBrl(1700) },
+    { label: "Duração", w: "7 dias", m: "30 dias", l: "Vitalícia" },
+    { label: "Versão", w: "Shadow 4.5.5", m: "Shadow 4.5.7", l: "Shadow 4.6+" },
+    { label: "Bypass Play Protect", w: dash, m: check, l: check },
+    { label: "Atualização pra v4.6", w: dash, m: formatBrl(600), l: "Incluso" },
+  ];
 
   return (
     <section className="mt-16">
-      <div className="mb-6 text-center">
-        <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-muted-foreground">// comparativo detalhado</div>
-        <h2 className="mt-2 font-display text-2xl md:text-3xl">Shadow 4.5.5 vs Mensal vs Servidor</h2>
+      <div className="mb-8 text-center">
+        <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-muted-foreground">// comparativo</div>
+        <h2 className="mt-2 font-display text-2xl md:text-3xl">Escolha o plano certo pra você</h2>
       </div>
 
-      {/* Responsive Comparison Container */}
-      <div className="overflow-hidden rounded-xl border border-border/50 bg-card/40">
-        {/* Horizontal scroll container for the table on mobile, full-width grid on desktop */}
-        <div className="overflow-x-auto overflow-y-hidden md:overflow-visible">
-          <div className="min-w-[760px] md:min-w-full">
-            {/* Header Row */}
-            <div className="grid grid-cols-5 border-b border-border/50 bg-background/40 font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">
-              <div className="px-4 py-3.5 sticky left-0 z-10 bg-background/80 backdrop-blur-sm border-r border-border/20 md:static md:bg-transparent md:border-r-0">
-                Recurso
-              </div>
-              {plans.map((p) => (
-                <div 
-                  key={p.id} 
-                  className={`px-4 py-3.5 text-center ${p.accent === "primary" ? "text-primary" : ""} ${p.bold ? "font-bold" : ""} ${p.id === 'lifetime' ? 'bg-primary/5' : ''}`}
-                >
-                  <div className="flex flex-col items-center gap-1">
-                    {p.name}
-                    {p.id === 'lifetime' && (
-                      <span className="rounded bg-primary/20 px-1.5 py-0.5 font-mono text-[7px] uppercase tracking-tighter text-primary">
-                        Top
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ))}
+      <div className="mx-auto max-w-3xl overflow-hidden rounded-2xl border border-border/60 bg-card/30 shadow-[0_24px_80px_-56px_var(--primary)]">
+        {/* Cabeçalho */}
+        <div className="grid grid-cols-4">
+          <div className="px-2 py-4 md:px-5" />
+          {cols.map((c) => (
+            <div key={c.id} className={`px-2 py-4 text-center md:px-5 ${c.top ? "bg-primary/[0.06]" : ""}`}>
+              {c.top && (
+                <span className="mb-1.5 inline-block rounded-full bg-primary/20 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-primary">
+                  Melhor valor
+                </span>
+              )}
+              <div className={`font-display text-base leading-tight md:text-lg ${c.top ? "text-primary" : "text-foreground"}`}>{c.name}</div>
+              <div className="mt-0.5 text-[10px] leading-tight text-muted-foreground md:text-[11px]">{c.hint}</div>
             </div>
-            
-            {/* Data Rows */}
-            {rows.map((r, i) => (
-              <div key={r.label} className={`grid grid-cols-5 text-[11px] md:text-sm ${i % 2 ? "bg-background/20" : ""}`}>
-                <div className="px-4 py-3 text-muted-foreground font-medium sticky left-0 z-10 bg-background/80 backdrop-blur-sm border-r border-border/20 md:static md:bg-transparent md:border-r-0">
-                  {r.label}
-                </div>
-                <div className="px-4 py-3 text-center font-mono whitespace-normal">{r.weekly}</div>
-                <div className="px-4 py-3 text-center font-mono whitespace-normal">{r.monthly}</div>
-                <div className="px-4 py-3 text-center font-mono text-primary whitespace-normal">{r.serverOld}</div>
-                <div className={`px-4 py-3 text-center font-mono text-foreground font-semibold whitespace-normal ${i % 2 ? 'bg-primary/5' : 'bg-primary/[0.07]'}`}>
-                  {r.lifetime}
-                </div>
-              </div>
-            ))}
-          </div>
+          ))}
         </div>
+
+        {/* Linhas */}
+        {rows.map((r, i) => (
+          <div key={r.label} className="grid grid-cols-4 items-center border-t border-border/40">
+            <div className="px-2 py-3.5 text-[12px] font-medium text-muted-foreground md:px-5 md:text-sm">{r.label}</div>
+            <div className={`px-2 py-3.5 text-center text-foreground/90 md:px-5 ${i === 0 ? "text-sm font-bold md:text-base" : "text-[13px] md:text-sm"}`}>{r.w}</div>
+            <div className={`px-2 py-3.5 text-center text-foreground/90 md:px-5 ${i === 0 ? "text-sm font-bold md:text-base" : "text-[13px] md:text-sm"}`}>{r.m}</div>
+            <div className={`px-2 py-3.5 text-center font-semibold text-foreground bg-primary/[0.04] md:px-5 ${i === 0 ? "text-sm md:text-base text-primary" : "text-[13px] md:text-sm"}`}>{r.l}</div>
+          </div>
+        ))}
       </div>
-      
-      {/* Mobile-Friendly "Hint" for horizontal scroll */}
-      <div className="mt-3 flex items-center justify-center gap-1.5 text-[9px] uppercase tracking-[0.15em] text-muted-foreground/60 md:hidden">
-        <ArrowLeftRight className="h-3 w-3" /> deslize lateral para ver todos os planos
-      </div>
+
+      <p className="mx-auto mt-4 max-w-3xl text-center text-xs text-muted-foreground">
+        Renovação de servidor e preços de cliente antigo ficam em{" "}
+        <Link to="/renovar-servidor" className="text-primary hover:underline">renovar servidor</Link>.
+      </p>
     </section>
   );
 }
