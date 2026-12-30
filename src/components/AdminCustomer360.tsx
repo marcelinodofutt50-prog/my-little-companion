@@ -41,6 +41,7 @@ import { staffRenewClientServer } from "@/lib/support-server-renewal.functions";
 import { toast } from "sonner";
 import { CustomerImportantMedia } from "@/components/admin/CustomerImportantMedia";
 import { CustomerPurchaseRecords } from "@/components/admin/CustomerPurchaseRecords";
+import { CustomerRoleManager } from "@/components/admin/CustomerRoleManager";
 import { CustomerReceipts } from "@/components/admin/CustomerReceipts";
 import { LicensePinReveal } from "@/components/admin/LicensePinReveal";
 import { LicensePasswordSyncDialog } from "@/components/admin/LicensePasswordSyncDialog";
@@ -573,13 +574,16 @@ export function AdminCustomer360({
                 </p>
 
                 <Section title="Identificação">
-                  <div className="space-y-1 rounded-lg border border-border/60 bg-card/40 p-2">
-                    <CopyLine value={data.profile?.email} label="E-mail" />
-                    <CopyLine value={userId} label="ID do usuário" />
-                    <CopyLine value={data.profile?.referral_code} label="Código de indicação" />
-                    <p className="text-[10px] text-muted-foreground">
-                      Confiança: {s.trustScore ?? "—"} · Reputação: {data.profile?.reputation_score ?? "—"}
-                    </p>
+                  <div className="space-y-2">
+                    <div className="space-y-1 rounded-lg border border-border/60 bg-card/40 p-2">
+                      <CopyLine value={data.profile?.email} label="E-mail" />
+                      <CopyLine value={userId} label="ID do usuário" />
+                      <CopyLine value={data.profile?.referral_code} label="Código de indicação" />
+                      <p className="text-[10px] text-muted-foreground">
+                        Confiança: {s.trustScore ?? "—"} · Reputação: {data.profile?.reputation_score ?? "—"}
+                      </p>
+                    </div>
+                    {userId && <CustomerRoleManager userId={userId} />}
                   </div>
                 </Section>
 
