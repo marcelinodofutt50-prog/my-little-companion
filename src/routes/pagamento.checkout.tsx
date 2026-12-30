@@ -146,6 +146,7 @@ function CheckoutPage() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
   const [didSeed, setDidSeed] = useState(false);
+  const [wasSeeded, setWasSeeded] = useState(false);
   const { data: orders } = useQuery({
     queryKey: ["my-orders-checkout"],
     queryFn: () => listMyOrders({ data: {} }),
@@ -232,7 +233,10 @@ function CheckoutPage() {
     }
 
     // consentimento sempre começa desmarcado (LGPD)
-    if (seed) setSurvey({ ...EMPTY, ...seed, consent: false });
+    if (seed) {
+      setSurvey({ ...EMPTY, ...seed, consent: false });
+      setWasSeeded(true);
+    }
     setDidSeed(true);
   }, [didSeed, storageKey, orders, profile]);
 
@@ -264,6 +268,12 @@ function CheckoutPage() {
         /* ignore */
       }
       setConfirmed(true);
+      setWasSeeded(false);
+      toast.success("Cadastro salvo! Agora é só pagar.");
+      setTimeout(
+        () => document.getElementById("pagamento-step")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+        60,
+      );
     } catch (e) {
       setSaveError((e as Error)?.message ?? "Falha ao salvar o cadastro.");
     }
@@ -282,12 +292,23 @@ function CheckoutPage() {
           <ArrowLeft className="h-3.5 w-3.5" /> Voltar aos planos
         </Link>
 
-        <header className="mb-6">
-          <h1 className="font-display text-3xl font-bold tracking-tight">Pagamento seguro</h1>
-          <p className="mt-1.5 flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
-            <ShieldCheck className="h-3.5 w-3.5 text-neon" /> Processado pelo Mercado Pago — o Shadow nunca
-            guarda dados do seu cartão.
+        <header className="mb-7">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-neon/30 bg-neon/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-neon">
+            <ShieldCheck className="h-3.5 w-3.5" /> Checkout seguro
+          </span>
+          <h1 className="mt-3 font-display text-4xl font-bold tracking-tight">
+            Finalize sua{" "}
+            <span className="bg-gradient-to-r from-neon to-emerald-400 bg-clip-text text-transparent">compra</span>
+          </h1>
+          <p className="mt-2 max-w-xl text-sm text-muted-foreground">
+            Pagamento via Pix no ambiente do Mercado Pago. Seus dados de cartão nunca passam pelo Shadow e a
+            licença é liberada automaticamente após a confirmação.
           </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <TrustChip icon={Zap}>Pix — aprovação na hora</TrustChip>
+            <TrustChip icon={BadgeCheck}>Liberação automática</TrustChip>
+            <TrustChip icon={ShieldCheck}>Ambiente seguro Mercado Pago</TrustChip>
+          </div>
         </header>
 
         {!order ? (
@@ -300,7 +321,7 @@ function CheckoutPage() {
           <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
             <div className="space-y-5">
               {/* Passo 1 — cadastro */}
-              <section className="rounded-xl border border-border bg-card/60 p-4 sm:p-5">
+              <section className="rounded-2xl border border-border bg-card/60 p-5 sm:p-6">
                 <StepHeader
                   n={1}
                   title="Cadastro rápido"
@@ -308,24 +329,50 @@ function CheckoutPage() {
                   done={confirmed}
                 />
 
-                {confirmed ? (
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <Chip>{survey.fullName}</Chip>
-                    <Chip>{survey.contact}</Chip>
-                    {survey.firstTime && (
-                      <Chip>{survey.firstTime === "sim" ? "Primeira compra" : "Já é cliente"}</Chip>
-                    )}
-                    {survey.referred && (
-                      <Chip>{survey.referred === "sim" ? `Indicado por ${survey.referrer}` : "Sem indicação"}</Chip>
-                    )}
-                    {survey.source && <Chip>{survey.source}</Chip>}
+                {!confirmed && wasSeeded && (
+                  <div className="mt-4 flex items-start justify-between gap-3 rounded-xl border border-neon/25 bg-neon/5 p-3">
+                    <p className="flex items-start gap-2 text-xs text-muted-foreground">
+                      <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-neon" />
+                      Preenchemos com os dados da sua última compra. Confira e edite se precisar.
+                    </p>
                     <button
                       type="button"
-                      onClick={() => setConfirmed(false)}
-                      className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                      onClick={() => {
+                        setSurvey(EMPTY);
+                        setWasSeeded(false);
+                      }}
+                      className="shrink-0 text-[11px] font-semibold text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
                     >
-                      editar
+                      Limpar
                     </button>
+                  </div>
+                )}
+
+                {confirmed ? (
+                  <div className="mt-4 rounded-xl border border-neon/25 bg-neon/5 p-4">
+                    <div className="flex items-center justify-between">
+                      <p className="flex items-center gap-1.5 text-xs font-semibold text-neon">
+                        <CheckCircle2 className="h-4 w-4" /> Cadastro salvo
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmed(false)}
+                        className="text-[11px] font-semibold text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                      >
+                        Editar
+                      </button>
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <Chip>{survey.fullName}</Chip>
+                      <Chip>{survey.contact}</Chip>
+                      {survey.firstTime && (
+                        <Chip>{survey.firstTime === "sim" ? "Primeira compra" : "Já é cliente"}</Chip>
+                      )}
+                      {survey.referred && (
+                        <Chip>{survey.referred === "sim" ? `Indicado por ${survey.referrer}` : "Sem indicação"}</Chip>
+                      )}
+                      {survey.source && <Chip>{survey.source}</Chip>}
+                    </div>
                   </div>
                 ) : (
                   <div className="mt-4 space-y-4">
@@ -433,21 +480,27 @@ function CheckoutPage() {
                       type="button"
                       onClick={confirmSurvey}
                       disabled={saving}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-neon px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-background transition hover:opacity-90 disabled:opacity-60 sm:w-auto"
+                      className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-neon text-sm font-bold text-neon-foreground shadow-lg shadow-neon/20 transition hover:opacity-90 disabled:opacity-60"
                     >
-                      {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-                      Continuar para o pagamento
+                      {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                      {saving ? "Salvando…" : "Salvar e continuar para o pagamento"}
                     </button>
                   </div>
                 )}
               </section>
 
               {/* Passo 2 — pagamento */}
-              <section className="rounded-2xl border border-border bg-card/60 p-4 sm:p-5">
+              <section
+                id="pagamento-step"
+                className={cn(
+                  "scroll-mt-6 rounded-2xl border bg-card/60 p-5 transition sm:p-6",
+                  confirmed ? "border-neon/40 shadow-lg shadow-neon/5" : "border-border opacity-80",
+                )}
+              >
                 <StepHeader n={2} title="Como você quer pagar?" subtitle="Pagamento via Pix no ambiente seguro do Mercado Pago." />
 
                 <div className="mt-4">
-                  <div className="flex flex-col rounded-xl border border-sky-500/40 bg-sky-500/5 p-4">
+                  <div className="flex flex-col rounded-2xl border border-sky-500/40 bg-sky-500/5 p-5">
                     <div className="flex items-center gap-3">
                       <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-sky-500/15 bg-white">
                         <img src="/assets/logo-mercadopago-maintenance.png" alt="" width={40} height={40} className="size-10" />
@@ -467,7 +520,7 @@ function CheckoutPage() {
                       type="button"
                       disabled={!confirmed || paying}
                       onClick={() => void payWithMercadoPago()}
-                      className="mt-4 flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-sky-600 px-3 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-sky-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-sky-600 px-3 text-sm font-bold text-white shadow-lg shadow-sky-600/20 transition-colors hover:bg-sky-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {paying ? (
                         <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -485,13 +538,13 @@ function CheckoutPage() {
             </div>
 
             <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
-              <div className="rounded-xl border border-border bg-card/60 p-4">
-                <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Resumo do pedido</p>
-                <p className="mt-2 font-display text-lg font-bold">
+              <div className="overflow-hidden rounded-2xl border border-neon/20 bg-gradient-to-b from-card to-card/40 p-5 shadow-lg shadow-neon/5">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Resumo do pedido</p>
+                <p className="mt-2 font-display text-xl font-bold">
                   {current?.plan_name ?? current?.plan_slug ?? "Plano Shadow"}
                 </p>
                 {current && (
-                  <p className="mt-1 font-mono text-2xl font-bold text-neon">
+                  <p className="mt-1 font-display text-3xl font-extrabold text-neon">
                     {brl(current.amount)}
                   </p>
                 )}
@@ -556,7 +609,7 @@ function CheckoutPage() {
                 </button>
               </div>
 
-              <ul className="space-y-2.5 rounded-xl border border-border bg-card/40 p-4">
+              <ul className="space-y-3 rounded-2xl border border-border bg-card/40 p-5">
                 <Perk icon={Zap}>Liberação automática após a confirmação do pagamento</Perk>
                 <Perk icon={BadgeCheck}>Os dados de acesso aparecem no seu painel após a confirmação</Perk>
                 <Perk icon={ShieldCheck}>Ambiente seguro — não guardamos dados de cartão</Perk>
@@ -564,23 +617,23 @@ function CheckoutPage() {
               </ul>
 
               {/* Garantia — reforço de confiança no momento do pagamento */}
-              <div className="rounded-xl border border-neon/30 bg-neon/5 p-4">
-                <p className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-neon">
+              <div className="rounded-2xl border border-neon/30 bg-neon/5 p-5">
+                <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-neon">
                   <ShieldCheck className="h-4 w-4" /> Garantia de 7 dias
                 </p>
-                <p className="mt-2 font-mono text-[11px] leading-relaxed text-muted-foreground">
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                   Se a licença não for entregue, você solicita o reembolso direto pelo painel. O pagamento acontece no Mercado Pago — o Shadow nunca guarda os dados do seu cartão.
                 </p>
               </div>
 
               {/* Upsell honesto p/ quem está comprando o plano mensal */}
               {current?.plan_slug === "login-30d" && (
-                <div className="rounded-xl border border-primary/30 bg-primary/5 p-4">
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-primary">// upgrade sugerido</p>
+                <div className="rounded-2xl border border-primary/30 bg-primary/5 p-5">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-primary">Upgrade sugerido</p>
                   <p className="mt-1.5 text-sm font-semibold text-foreground">
                     Vitalício por {brl(PLAN_PRICES["login-lifetime"].amount)} — pagamento único
                   </p>
-                  <p className="mt-1 font-mono text-[11px] leading-relaxed text-muted-foreground">
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                     Custa o mesmo que {Math.ceil(PLAN_PRICES["login-lifetime"].amount / PLAN_PRICES["login-30d"].amount)} meses do plano mensal, mas você paga uma vez só, sem renovação, e recebe as atualizações 4.6+ pra sempre.
                   </p>
                   <Link
@@ -601,8 +654,10 @@ function CheckoutPage() {
 
 function inputCls(invalid: boolean) {
   return cn(
-    "w-full rounded-md border bg-background px-3 py-2 font-mono text-xs outline-none transition",
-    invalid ? "border-danger focus:border-danger" : "border-border focus:border-neon",
+    "w-full rounded-xl border bg-background/60 px-4 py-3 text-sm text-foreground outline-none transition placeholder:text-muted-foreground/50",
+    invalid
+      ? "border-danger/70 focus:border-danger focus:ring-2 focus:ring-danger/20"
+      : "border-border focus:border-neon focus:ring-4 focus:ring-neon/10",
   );
 }
 
@@ -611,15 +666,15 @@ function StepHeader({ n, title, subtitle, done }: { n: number; title: string; su
     <div className="flex items-start gap-3">
       <span
         className={cn(
-          "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border font-mono text-[11px]",
+          "flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-sm font-bold transition",
           done ? "border-neon bg-neon/15 text-neon" : "border-border text-muted-foreground",
         )}
       >
-        {done ? <CheckCircle2 className="h-3.5 w-3.5" /> : n}
+        {done ? <CheckCircle2 className="h-4 w-4" /> : n}
       </span>
       <div>
-        <h2 className="font-display text-base font-bold tracking-tight">{title}</h2>
-        <p className="font-mono text-[11px] text-muted-foreground">{subtitle}</p>
+        <h2 className="font-display text-lg font-bold tracking-tight">{title}</h2>
+        <p className="text-xs text-muted-foreground">{subtitle}</p>
       </div>
     </div>
   );
@@ -638,7 +693,7 @@ function Field({
 }) {
   return (
     <div>
-      <p className="mb-1.5 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+      <p className="mb-2 text-xs font-semibold text-foreground/80">
         {label} {required && <span className="text-neon">*</span>}
       </p>
       {children}
@@ -658,10 +713,10 @@ function Toggle({ active, onClick, children }: { active: boolean; onClick: () =>
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "rounded-md border px-3 py-1.5 font-mono text-[11px] transition",
+        "rounded-xl border px-4 py-2.5 text-xs font-semibold transition",
         active
-          ? "border-neon bg-neon/10 text-neon"
-          : "border-border bg-background text-muted-foreground hover:border-muted-foreground/50",
+          ? "border-neon bg-neon/10 text-neon shadow-sm shadow-neon/20"
+          : "border-border bg-background/50 text-muted-foreground hover:border-neon/40 hover:text-foreground",
       )}
     >
       {children}
@@ -671,7 +726,16 @@ function Toggle({ active, onClick, children }: { active: boolean; onClick: () =>
 
 function Chip({ children }: { children: React.ReactNode }) {
   return (
-    <span className="rounded border border-border bg-muted/20 px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+    <span className="rounded-full border border-neon/20 bg-neon/5 px-2.5 py-1 text-[11px] font-medium text-foreground/80">
+      {children}
+    </span>
+  );
+}
+
+function TrustChip({ icon: Icon, children }: { icon: typeof Zap; children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
+      <Icon className="h-3.5 w-3.5 text-neon" />
       {children}
     </span>
   );
@@ -679,8 +743,8 @@ function Chip({ children }: { children: React.ReactNode }) {
 
 function Perk({ icon: Icon, children }: { icon: typeof Zap; children: React.ReactNode }) {
   return (
-    <li className="flex items-start gap-2 font-mono text-[11px] leading-relaxed text-muted-foreground">
-      <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-neon" />
+    <li className="flex items-start gap-2.5 text-xs leading-relaxed text-muted-foreground">
+      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-neon" />
       <span>{children}</span>
     </li>
   );
