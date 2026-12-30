@@ -47,7 +47,11 @@ console.log("[security-gate] executando suíte E2E de segurança...");
 const run = spawnSync(
   "bunx",
   ["vitest", "run", ...SUITES, "--reporter=default", "--reporter=json", `--outputFile.json=${RAW}`],
-  { stdio: "inherit", env: process.env },
+  // RUN_PROD_AUDIT=1: as suítes do gate (prod-e2e-security, post-login-verification)
+  // ficam no exclude do vitest.config para não rodarem no CI sem rede. Aqui o gate
+  // as roda de propósito, então liga a flag — senão o vitest não acha arquivo
+  // ("No test files found") e o build inteiro aborta.
+  { stdio: "inherit", env: { ...process.env, RUN_PROD_AUDIT: "1" } },
 );
 
 type VitestJson = {
