@@ -18,7 +18,9 @@ import { listMyOrders } from "@/lib/orders.functions";
 import { getMyProfile } from "@/lib/profile.functions";
 import { saveCheckoutProfile } from "@/lib/checkout-profile.functions";
 import { createMercadoPagoCheckout } from "@/lib/mercadopago.functions";
+import { createCheckout } from "@/lib/checkout.functions";
 import { PaymentTestModeBanner } from "@/components/PaymentTestModeBanner";
+import { WinbackOffer } from "@/components/WinbackOffer";
 import { cn } from "@/lib/utils";
 
 // Preços de referência usados só para exibição (resumo / upsell). A cobrança
@@ -179,6 +181,29 @@ function CheckoutPage() {
     }
   }
 
+  // Oferta de recuperação (winback): se o cliente abandona AQUI no pagamento,
+  // aceitar o cupom gera um novo pedido já com o desconto e leva pro checkout dele.
+  async function applyWinbackCoupon(code: string, planSlug: string) {
+    try {
+      const r: any = await createCheckout({
+        data: {
+          planSlug,
+          couponCode: code,
+          includeServer: current?.price?.include_server ?? false,
+          addSigner: current?.price?.add_signer ?? false,
+          returnOrigin: window.location.origin,
+        },
+      });
+      if (r?.checkoutUrl) {
+        window.location.assign(r.checkoutUrl);
+        return;
+      }
+      toast.error("Não foi possível aplicar o cupom. Tente novamente.");
+    } catch (e) {
+      toast.error((e as Error)?.message ?? "Não foi possível aplicar o cupom.");
+    }
+  }
+
   const errors = validate(survey);
   const set = (patch: Partial<Survey>) => setSurvey((s) => ({ ...s, ...patch }));
 
@@ -283,6 +308,7 @@ function CheckoutPage() {
   return (
     <main className="min-h-screen bg-background">
       <PaymentTestModeBanner anyProviderActive={true} />
+      <WinbackOffer onUseCoupon={(code, slug) => void applyWinbackCoupon(code, slug)} />
 
       <div className="mx-auto w-full max-w-5xl px-4 py-8">
         <Link
