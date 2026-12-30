@@ -26,7 +26,6 @@ import { TrustSection } from "@/components/TrustSection";
 import { useI18n } from "@/lib/i18n";
 
 
-import { TrustBadges } from "@/components/TrustBadges";
 import { HowItWorksSteps } from "@/components/HowItWorksSteps";
 import { PlanAdvisor } from "@/components/PlanAdvisor";
 import { PartnerSection } from "@/components/PartnerSection";
@@ -1112,9 +1111,8 @@ function PlansPage() {
         {/* Comparativo detalhado entre as linhas ======================= */}
         <TierComparison />
 
-        {/* Prova social + selos de confiança =========================== */}
+        {/* Prova social (depoimentos) + um único bloco de confiança ====== */}
         <Testimonials />
-        <TrustBadges className="mt-10 mb-4" />
 
         {/* Prova social honesta — reduz o "medo de golpe" antes do FAQ ===== */}
         <TrustSection />

@@ -41,30 +41,6 @@ export function Testimonials() {
       initials: "DS",
       accent: "violet",
     },
-    {
-      name: "Bruno L.",
-      handle: "@brl.osint",
-      plan: "Código-fonte",
-      text: t("test.txt.bruno"),
-      initials: "BL",
-      accent: "neon",
-    },
-    {
-      name: "Carla T.",
-      handle: "@carla.k",
-      plan: "Mensal v4.5.7",
-      text: t("test.txt.carla"),
-      initials: "CT",
-      accent: "cyan",
-    },
-    {
-      name: "Vinícius R.",
-      handle: "@vini.rd",
-      plan: "Vitalício v4.6",
-      text: t("test.txt.vinicius"),
-      initials: "VR",
-      accent: "violet",
-    },
   ];
 
   const accentMap: Record<string, string> = {
@@ -134,12 +110,6 @@ export function Testimonials() {
             </p>
           </div>
         ))}
-      </div>
-
-      <div className="mt-8 flex flex-wrap items-center justify-center gap-6 border-t border-border pt-8 text-center font-mono text-[10px] uppercase tracking-[0.24em] text-muted-foreground">
-        <span>✓ {t("test.footer.1")}</span>
-        <span>✓ {t("test.footer.2")}</span>
-        <span>✓ {t("test.footer.3")}</span>
       </div>
     </section>
   );
