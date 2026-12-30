@@ -85,6 +85,19 @@ export const createCheckout = createServerFn({ method: "POST" })
       }
     }
 
+    // Migração BATROOX: exclusiva de quem tem o plano Vitalício ativo.
+    if (plan.slug === "batroox-migration") {
+      const { data: lifeLics } = await supabase
+        .from("licenses")
+        .select("id, revoked, disabled_at")
+        .eq("user_id", userId)
+        .eq("plan_slug", "login-lifetime");
+      const hasActiveLifetime = (lifeLics ?? []).some((l: any) => !l.revoked && !l.disabled_at);
+      if (!hasActiveLifetime) {
+        throw new Error("A migração pro BATROOX é exclusiva para quem tem o plano Vitalício ativo.");
+      }
+    }
+
     let amount = Number(plan.price_brl);
 
     // Desconto à vista no Pix (loja é só-Pix) — nos planos de login de entrada,

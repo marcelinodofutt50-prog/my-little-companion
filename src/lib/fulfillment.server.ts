@@ -130,7 +130,7 @@ async function fulfillOrderInner(orderId: string) {
     const { data: order } = await supabaseAdmin.from("orders").select("status,plan_slug").eq("id", orderId).maybeSingle();
     if (!order) return { ok: false, reason: "order-not-found" };
     const { data: plan } = await supabaseAdmin.from("plans").select("category").eq("slug", order.plan_slug).maybeSingle();
-    if (plan?.category === "server" || plan?.category === "market" || plan?.category === "source") {
+    if (plan?.category === "server" || plan?.category === "market" || plan?.category === "source" || plan?.category === "migration") {
       if (order.status === "paid") return { ok: true, reason: "already-renewed" };
       if (order.status === "processing") return { ok: true, reason: "in-progress" };
       return { ok: false, reason: `not-claimable: ${order.status}` };
@@ -390,6 +390,28 @@ async function fulfillOrderInner(orderId: string) {
       } as any,
     } as any);
     return { ok: true, reason: `server-renewal:${touched.length}` };
+  }
+
+  // ============ Migração BATROOX (entrega manual pela equipe) ============
+  if (planRow?.category === "migration") {
+    const { error: paidError } = await supabaseAdmin
+      .from("orders")
+      .update({ status: "paid", paid_at: new Date().toISOString() })
+      .eq("id", orderId);
+    if (paidError) throw new Error(`Não foi possível registrar o pagamento da migração: ${paidError.message}`);
+    await supabaseAdmin.from("webhook_logs").insert({
+      source: "mercadopago",
+      note: `Migração BATROOX paga (pedido ${orderId}, ${planRow.slug}) — aguardando ativação manual pela equipe.`,
+      processed: true,
+    });
+    await supabaseAdmin.from("integration_logs").insert({
+      source: "batroox",
+      action: "migration_paid",
+      outcome: "success",
+      user_id: order.user_id,
+      context: { order_id: orderId, plan: planRow.slug } as any,
+    } as any);
+    return { ok: true, reason: `migration:${planRow.slug}` };
   }
 
   // ============ Market / código-fonte (entrega manual pelo admin) ============

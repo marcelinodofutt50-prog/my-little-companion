@@ -298,6 +298,84 @@ function ShadowLupinBanner() {
 }
 
 
+function BatrooxLaunchBanner({ hasLifetime, loggedIn, loading, onMigrate }: {
+  hasLifetime: boolean;
+  loggedIn: boolean | null;
+  loading: boolean;
+  onMigrate: () => void;
+}) {
+  // Funcionalidades visíveis no próprio painel BATROOX (tabs/métricas do produto).
+  // Ajuste a lista com o texto oficial quando quiser.
+  const features = [
+    "Gerenciador de múltiplos servidores numa tela só",
+    "Instalador de APK integrado",
+    "Injections e gestão de Apps",
+    "Clients e Screens em tempo real",
+    "Lista de bloqueios (Blocked) e Updates",
+    "Métricas ao vivo: conexões, tráfego e latência",
+  ];
+  return (
+    <section className="relative overflow-hidden border-b border-border/40 bg-gradient-to-b from-primary/[0.07] to-transparent">
+      <div className="mx-auto max-w-6xl px-4 py-10 md:py-14">
+        <div className="grid items-center gap-8 md:grid-cols-2">
+          <div className="order-2 overflow-hidden rounded-2xl border border-primary/25 shadow-[0_30px_90px_-45px_var(--primary)] md:order-1">
+            <img
+              src="/assets/batroox-launch.png"
+              alt="Painel BATROOX"
+              width={1151}
+              height={696}
+              loading="lazy"
+              className="w-full"
+            />
+          </div>
+          <div className="order-1 md:order-2">
+            <div className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.28em] text-primary">
+              <Sparkles className="h-3 w-3" /> Lançamento
+            </div>
+            <h2 className="mt-3 font-display text-3xl font-bold tracking-tight md:text-4xl">
+              BATROOX está com um <span className="text-primary">novo começo</span>
+            </h2>
+            <p className="mt-3 max-w-md text-sm text-muted-foreground">
+              A nova geração do BTmob: mais controle, mais estabilidade e todas as funções reunidas num painel só.
+            </p>
+            <ul className="mt-5 grid gap-2 sm:grid-cols-2">
+              {features.map((f) => (
+                <li key={f} className="flex items-start gap-2 text-[13px] text-foreground/85">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> {f}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-6 rounded-xl border border-primary/25 bg-card/50 p-4">
+              <p className="text-sm text-foreground">
+                Tem o plano <b>Vitalício</b>? Migre pro BATROOX por{" "}
+                <b className="text-primary">R$ 650</b>.
+              </p>
+              {hasLifetime ? (
+                <Button
+                  className="mt-3 h-11 w-full rounded-xl bg-primary font-semibold text-primary-foreground shadow-lg shadow-primary/40 hover:bg-primary/90"
+                  onClick={onMigrate}
+                  disabled={loading}
+                >
+                  {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Zap className="mr-2 h-4 w-4" />}
+                  Migrar pro BATROOX — R$ 650
+                </Button>
+              ) : loggedIn ? (
+                <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Lock className="h-3 w-3" /> A migração é exclusiva para contas com o Vitalício ativo.
+                </p>
+              ) : (
+                <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Lock className="h-3 w-3" /> Entre na sua conta Vitalício para migrar.
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function PlansPage() {
   const { fmt: formatBrl, parts: moneyParts } = useMoney();
   const { lang } = useI18n();
@@ -615,10 +693,22 @@ function PlansPage() {
 
   const anyBenefit = !!(couponValid || (useCash && cashbackBalance > 0) || referralValid);
 
+  // Vitalício ativo? Libera o botão de migração pro BATROOX.
+  const hasLifetime = myLicenses.some((l: any) =>
+    l.plan_slug === "login-lifetime" && !l.is_trial && !l.revoked && !l.disabled_at && !l.suspended_at &&
+    (!l.expires_at || new Date(l.expires_at).getTime() > Date.now()));
+
   return (
     <div className="relative min-h-screen overflow-x-clip">
       <SiteHeader />
       <WinbackOffer onUseCoupon={(code, slug) => { setCoupon(code); void buy(slug, code); }} />
+
+      <BatrooxLaunchBanner
+        hasLifetime={hasLifetime}
+        loggedIn={loggedIn}
+        loading={loadingPlan === "batroox-migration"}
+        onMigrate={() => void buy("batroox-migration")}
+      />
 
 
       {/* HERO — professional, animated ================================================= */}
