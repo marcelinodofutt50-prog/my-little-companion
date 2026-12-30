@@ -298,21 +298,20 @@ function ShadowLupinBanner() {
 }
 
 
-function BatrooxLaunchBanner({ hasLifetime, loggedIn, loading, onMigrate }: {
+function BatrooxLaunchBanner({ hasLifetime, migrating, buyingDirect, onMigrate, onBuyDirect }: {
   hasLifetime: boolean;
-  loggedIn: boolean | null;
-  loading: boolean;
+  migrating: boolean;
+  buyingDirect: boolean;
   onMigrate: () => void;
+  onBuyDirect: () => void;
 }) {
-  // Funcionalidades visíveis no próprio painel BATROOX (tabs/métricas do produto).
-  // Ajuste a lista com o texto oficial quando quiser.
   const features = [
-    "Gerenciador de múltiplos servidores numa tela só",
-    "Instalador de APK integrado",
-    "Injections e gestão de Apps",
-    "Clients e Screens em tempo real",
-    "Lista de bloqueios (Blocked) e Updates",
-    "Métricas ao vivo: conexões, tráfego e latência",
+    "ADB adicionado",
+    "Novas funcionalidades exclusivas",
+    "Painel novo e renovado",
+    "Servidores novos",
+    "Menos instabilidade",
+    "FUD nativo",
   ];
   return (
     <section className="relative overflow-hidden border-b border-border/40 bg-gradient-to-b from-primary/[0.07] to-transparent">
@@ -346,27 +345,36 @@ function BatrooxLaunchBanner({ hasLifetime, loggedIn, loading, onMigrate }: {
               ))}
             </ul>
             <div className="mt-6 rounded-xl border border-primary/25 bg-card/50 p-4">
-              <p className="text-sm text-foreground">
-                Tem o plano <b>Vitalício</b>? Migre pro BATROOX por{" "}
-                <b className="text-primary">R$ 650</b>.
-              </p>
               {hasLifetime ? (
-                <Button
-                  className="mt-3 h-11 w-full rounded-xl bg-primary font-semibold text-primary-foreground shadow-lg shadow-primary/40 hover:bg-primary/90"
-                  onClick={onMigrate}
-                  disabled={loading}
-                >
-                  {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Zap className="mr-2 h-4 w-4" />}
-                  Migrar pro BATROOX — R$ 650
-                </Button>
-              ) : loggedIn ? (
-                <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <Lock className="h-3 w-3" /> A migração é exclusiva para contas com o Vitalício ativo.
-                </p>
+                <>
+                  <p className="text-sm text-foreground">
+                    Tem o plano <b>Vitalício</b>? Migre pro BATROOX por{" "}
+                    <b className="text-primary">R$ 650</b>.
+                  </p>
+                  <Button
+                    className="mt-3 h-11 w-full rounded-xl bg-primary font-semibold text-primary-foreground shadow-lg shadow-primary/40 hover:bg-primary/90"
+                    onClick={onMigrate}
+                    disabled={migrating}
+                  >
+                    {migrating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Zap className="mr-2 h-4 w-4" />}
+                    Migrar pro BATROOX — R$ 650
+                  </Button>
+                </>
               ) : (
-                <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <Lock className="h-3 w-3" /> Entre na sua conta Vitalício para migrar.
-                </p>
+                <>
+                  <p className="text-sm text-foreground">
+                    Não tem o Vitalício? Pegue o <b>BATROOX já vitalício</b> por{" "}
+                    <b className="text-primary">R$ 1.700</b> — sem precisar comprar o BTmob antes.
+                  </p>
+                  <Button
+                    className="mt-3 h-11 w-full rounded-xl bg-primary font-semibold text-primary-foreground shadow-lg shadow-primary/40 hover:bg-primary/90"
+                    onClick={onBuyDirect}
+                    disabled={buyingDirect}
+                  >
+                    {buyingDirect ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Zap className="mr-2 h-4 w-4" />}
+                    Comprar BATROOX Vitalício — R$ 1.700
+                  </Button>
+                </>
               )}
             </div>
           </div>
@@ -705,9 +713,10 @@ function PlansPage() {
 
       <BatrooxLaunchBanner
         hasLifetime={hasLifetime}
-        loggedIn={loggedIn}
-        loading={loadingPlan === "batroox-migration"}
+        migrating={loadingPlan === "batroox-migration"}
+        buyingDirect={loadingPlan === "batroox-lifetime"}
         onMigrate={() => void buy("batroox-migration")}
+        onBuyDirect={() => void buy("batroox-lifetime")}
       />
 
 
