@@ -495,6 +495,43 @@ function CheckoutPage() {
                     {brl(current.amount)}
                   </p>
                 )}
+                {(() => {
+                  const p = current?.price;
+                  if (!p) return null;
+                  const noAddons = !p.include_server && !p.add_signer;
+                  const saved = noAddons && p.base > p.total ? +(p.base - p.total).toFixed(2) : 0;
+                  if (!p.coupon_code && p.cashback <= 0 && saved <= 0) return null;
+                  return (
+                    <div className="mt-3 space-y-1.5 border-t border-border/50 pt-3">
+                      {saved > 0 && (
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-muted-foreground">Preço normal</span>
+                          <span className="text-muted-foreground line-through">{brl(p.base)}</span>
+                        </div>
+                      )}
+                      {p.coupon_code && (
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-muted-foreground">Cupom aplicado</span>
+                          <span className="rounded bg-neon/15 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wide text-neon">
+                            {p.coupon_code}
+                          </span>
+                        </div>
+                      )}
+                      {p.cashback > 0 && (
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-muted-foreground">Cashback usado</span>
+                          <span className="font-semibold text-neon">−{brl(p.cashback)}</span>
+                        </div>
+                      )}
+                      {saved > 0 && (
+                        <div className="flex items-center justify-between border-t border-border/40 pt-1.5 text-xs">
+                          <span className="font-semibold text-foreground">Você economiza</span>
+                          <span className="font-bold text-neon">{brl(saved)}</span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
                 <button
                   type="button"
                   onClick={async () => {

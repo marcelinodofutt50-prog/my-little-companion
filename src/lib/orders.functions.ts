@@ -15,6 +15,15 @@ export type MyOrder = {
   delivered_at: string | null;
   is_gift: boolean;
   gift_to: string | null;
+  /** Detalhamento do preço gravado no pedido (base, cupom, cashback, total). */
+  price: {
+    base: number;
+    coupon_code: string | null;
+    cashback: number;
+    include_server: boolean;
+    add_signer: boolean;
+    total: number;
+  } | null;
   /** Cadastro rápido salvo neste pedido (para pré-preencher compras futuras). */
   checkout_profile: {
     full_name: string | null;
@@ -82,6 +91,17 @@ export const listMyOrders = createServerFn({ method: "GET" })
     return ((orders ?? []) as any[]).map((o) => {
       const deliveredAt = licByOrder.get(o.id) ?? null;
       const meta = (o.metadata ?? {}) as any;
+      const snap = meta?.price_snapshot ?? null;
+      const price = snap
+        ? {
+            base: Number(snap.base_brl ?? 0),
+            coupon_code: snap.coupon_code ?? null,
+            cashback: Number(snap.cashback_used_brl ?? 0),
+            include_server: !!snap.include_server,
+            add_signer: !!snap.add_signer,
+            total: Number(snap.total_brl ?? o.amount ?? 0),
+          }
+        : null;
       return {
         id: o.id,
         plan_slug: o.plan_slug,
@@ -94,6 +114,7 @@ export const listMyOrders = createServerFn({ method: "GET" })
         delivered_at: deliveredAt,
         is_gift: !!meta?.gift,
         gift_to: meta?.gift?.to_email ?? meta?.gift?.email ?? null,
+        price,
         checkout_profile: (meta?.checkout_profile ?? null),
         stage: stageOf(o.status, !!deliveredAt),
       } satisfies MyOrder;
