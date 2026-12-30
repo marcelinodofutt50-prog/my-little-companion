@@ -1084,9 +1084,6 @@ function PlansPage() {
             golpe" antes do FAQ. Sem depoimentos/avaliações fabricados. ===== */}
         <TrustSection />
 
-        {/* Dúvidas rápidas antes do FAQ completo ======================= */}
-        <PreCheckoutFaq />
-
         <FaqSection />
 
         {/* SUPPORT FOOTER ============================== */}
@@ -1183,39 +1180,6 @@ function TierComparison() {
   );
 }
 
-function PreCheckoutFaq() {
-  const quick = [
-    { q: "Ativação demora quanto?", a: "Menos de 60 segundos após o PIX cair. Automático." },
-    { q: "E se der erro?", a: "Reembolso integral e botão 'Tentar novamente' no painel." },
-    { q: "Posso testar antes?", a: "Sim, trial de 1 dia grátis para toda conta nova." },
-    { q: "Preciso de nota fiscal?", a: "Sim, o comprovante do pagamento é emitido no ato." },
-  ];
-  return (
-    <section className="mt-10 mb-6">
-      <div className="mb-4 flex items-center gap-3">
-        <div className="h-px flex-1 bg-border/50" />
-        <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-muted-foreground">
-          // antes de escolher · dúvidas rápidas
-        </div>
-        <div className="h-px flex-1 bg-border/50" />
-      </div>
-      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-        {quick.map((it) => (
-          <div key={it.q} className="rounded-lg border border-border/50 bg-card/40 p-4">
-            <div className="flex items-start gap-2">
-              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-              <div>
-                <div className="text-sm font-semibold">{it.q}</div>
-                <div className="mt-1 text-xs text-muted-foreground">{it.a}</div>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 function highlightMatch(text: string, term: string) {
   if (!term.trim()) return text;
   const escaped = term.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -1236,6 +1200,7 @@ function FaqSection() {
   const faq = en ? [
     { q: "How do I receive my license?", a: "Once payment is approved, the system automatically creates your panel login and shows the details (username, password, server IP) in your dashboard in under 1 minute." },
     { q: "What if something fails during setup?", a: "If anything goes wrong, you'll see a 'Try again' button in your dashboard and support is alerted automatically. No payment is left without a license — full refund if delivery fails." },
+    { q: "Can I try before buying?", a: "Yes — every new account gets a free 1-day trial so you can test before paying." },
     { q: "How does the 20th-of-the-month fee work?", a: `Every 20th the VPS infrastructure is renewed. If it isn't paid, access is suspended automatically until renewal. The fixed maintenance cost is ${formatBrl(450)} for every plan.` },
     { q: "Shadow 4.5.5, 30 days and Play Protect", a: `Official prices: Shadow 4.5.5 (Trial) ${formatBrl(450)}, Monthly plan (4.5.7) ${formatBrl(750)}, Lifetime plan (4.6) ${formatBrl(1700)}, Shadow Bypass (Signer) ${formatBrl(450)} and server maintenance ${formatBrl(450)}.` },
     { q: "Can I change plans later?", a: "Yes. v4.5.7 customers can upgrade to lifetime v4.6 — it's automatic and keeps your activation history." },
@@ -1245,6 +1210,7 @@ function FaqSection() {
   ] : [
     { q: "Como recebo minha licença?", a: "Após o pagamento aprovado, o sistema cria automaticamente o login no painel e libera os dados (usuário, senha, IP do servidor) no seu dashboard em menos de 1 minuto." },
     { q: "E se algo falhar na criação?", a: "Se houver qualquer erro na provisão, você vê um botão 'Tentar novamente' no dashboard e o suporte é acionado automaticamente. Nenhum pagamento fica sem licença — garantia de reembolso integral em caso de falha." },
+    { q: "Posso testar antes de comprar?", a: "Sim — toda conta nova tem trial de 1 dia grátis para você testar antes de pagar." },
     { q: "Como funciona a taxa do dia 20?", a: `Todo dia 20 há renovação da infraestrutura VPS. Se não for paga, o acesso é suspenso automaticamente até a nova renovação. O custo fixo de manutenção é de ${formatBrl(450)} para todos os planos.` },
     { q: "Shadow 4.5.5, 30 dias e Play Protect", a: `Os preços oficiais são: Shadow 4.5.5 (Trial) por ${formatBrl(450)}, Plano Mensal (4.5.7) por ${formatBrl(750)}, Plano Vitalício (4.6) por ${formatBrl(1700)}, Shadow Bypass (Signer) por ${formatBrl(450)} e a taxa de manutenção do servidor por ${formatBrl(450)}` },
     { q: "Posso trocar de plano depois?", a: "Sim. Cliente v4.5.7 pode fazer upgrade para v4.6 vitalício — o processo é automático e mantém seu histórico de ativações." },
