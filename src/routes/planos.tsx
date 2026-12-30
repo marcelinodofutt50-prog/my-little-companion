@@ -17,7 +17,6 @@ import {
   ChevronRight, Check, Minus, Search, Info, CreditCard, Rocket, Shield, AlertTriangle, Bitcoin,
 } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
-import { LiveActivationTicker } from "@/components/LiveActivationTicker";
 import { WinbackOffer, markCheckoutIntent } from "@/components/WinbackOffer";
 
 import { ConversionBoosters, MobileStickyCTA } from "@/components/ConversionBoosters";
@@ -684,39 +683,10 @@ function PlansPage() {
           >
             <span className="flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5 text-primary" /> Pagamento seguro</span>
             <span className="flex items-center gap-1.5"><Zap className="h-3.5 w-3.5 text-primary" /> &lt; 1 min</span>
-            <span className="flex items-center gap-1.5"><HeadphonesIcon className="h-3.5 w-3.5 text-primary" /> Suporte 24/7</span>
+            <span className="flex items-center gap-1.5"><HeadphonesIcon className="h-3.5 w-3.5 text-primary" /> Suporte 7 dias</span>
             <span className="flex items-center gap-1.5"><Lock className="h-3.5 w-3.5 text-primary" /> AES-256</span>
           </motion.div>
 
-          {/* Live activation ticker */}
-          <LiveActivationTicker />
-
-          {/* Enterprise metrics strip */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.35 }}
-            className="mx-auto mt-8 grid max-w-3xl grid-cols-2 gap-3 sm:grid-cols-4"
-          >
-            {[
-              { v: "2.400+", l: "Operadores" },
-              { v: "99.98%", l: "Uptime" },
-              { v: "47s", l: "Ativação média" },
-              { v: "4.9★", l: "Satisfação" },
-            ].map((m, i) => (
-              <motion.div
-                key={m.l}
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: 0.4 + i * 0.06, type: "spring", stiffness: 180 }}
-                className="group/metric relative overflow-hidden rounded-xl border border-border/60 bg-card/50 px-3 py-3 backdrop-blur transition-colors hover:border-primary/40"
-              >
-                <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/50 to-transparent opacity-0 transition-opacity group-hover/metric:opacity-100" />
-                <div className="font-display text-xl font-bold text-primary">{m.v}</div>
-                <div className="font-mono text-[9px] uppercase tracking-widest text-muted-foreground">{m.l}</div>
-              </motion.div>
-            ))}
-          </motion.div>
         </div>
       </section>
 
