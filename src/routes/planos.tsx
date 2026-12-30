@@ -20,7 +20,6 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { LiveActivationTicker } from "@/components/LiveActivationTicker";
 import { WinbackOffer, markCheckoutIntent } from "@/components/WinbackOffer";
 
-import { Testimonials } from "@/components/Testimonials";
 import { ConversionBoosters, MobileStickyCTA } from "@/components/ConversionBoosters";
 import { TrustSection } from "@/components/TrustSection";
 import { useI18n } from "@/lib/i18n";
@@ -1111,10 +1110,8 @@ function PlansPage() {
         {/* Comparativo detalhado entre as linhas ======================= */}
         <TierComparison />
 
-        {/* Prova social (depoimentos) + um único bloco de confiança ====== */}
-        <Testimonials />
-
-        {/* Prova social honesta — reduz o "medo de golpe" antes do FAQ ===== */}
+        {/* Prova social honesta (números reais do banco) — reduz o "medo de
+            golpe" antes do FAQ. Sem depoimentos/avaliações fabricados. ===== */}
         <TrustSection />
 
         {/* Dúvidas rápidas antes do FAQ completo ======================= */}
