@@ -3029,10 +3029,10 @@ function ExecStat({
         <Icon className={`h-3.5 w-3.5 shrink-0 opacity-80 ${color}`} />
       </div>
       <div
-        className={`mt-2.5 flex items-center gap-2 pl-2.5 font-mono text-[26px] leading-none font-bold tabular-nums ${color}`}
+        className={`mt-2.5 flex min-w-0 items-center gap-2 pl-2.5 font-mono text-[clamp(18px,5.5vw,26px)] leading-none font-bold tabular-nums ${color}`}
       >
-        {pulse && <span className="pulse-dot inline-block h-2 w-2 rounded-full bg-current" />}
-        {value}
+        {pulse && <span className="pulse-dot inline-block h-2 w-2 shrink-0 rounded-full bg-current" />}
+        <span className="min-w-0 truncate">{value}</span>
       </div>
       <div className="mt-2 flex items-center justify-between gap-2 pl-2.5 font-mono text-[10px] uppercase text-muted-foreground/60">
         <span className="truncate">{sub}</span>
