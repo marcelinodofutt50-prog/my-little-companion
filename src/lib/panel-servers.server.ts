@@ -420,7 +420,7 @@ async function runFullPanelCheckInner(panel: YaarsaPanel) {
 
     const ok = steps.every((s) => s.ok);
     const message = ok
-      ? `Tudo certo — uma compra na ${panel === "v46" ? "4.6" : panel === "v455" ? "4.5.5" : "4.5.7"} entrega o login normalmente. IP entregue ao cliente: ${serverIp}`
+      ? `Tudo certo — uma compra na ${panel === "v46" ? "4.6" : panel === "v455" ? "4.5.5" : panel === "batroox" ? "BATROOX" : "4.5.7"} entrega o login normalmente. IP entregue ao cliente: ${serverIp}`
       : `Falhou em: ${steps.filter((s) => !s.ok).map((s) => s.step).join(", ")}`;
     await recordPanelTest(panel, ok, message);
     const durationMs = Date.now() - startedAt;
