@@ -268,16 +268,26 @@ export function yaarsaEndpointsFor(rawBase: string): string[] {
     endpoints.push(`${host}/createacc.php`);
   }
 
-  // Rotas extras por pasta: tenta, na MESMA pasta do endereço informado e na
-  // raiz, os arquivos de criação conhecidos. create999.php cobre o EVLF/BATROOX
-  // (em /web/user/); createacc.php/proxy.php cobrem BTmob em subpastas fora de
-  // /yaarsa/. Vêm DEPOIS dos caminhos clássicos, então não mudam os painéis que
-  // já funcionam — só acrescentam candidatos para quando nenhum clássico responde.
-  for (const base of [dir, root]) {
+  // Rotas extras por pasta: varre, na MESMA pasta do endereço informado, na
+  // raiz e em /web/private/ e /web/, os nomes prováveis do arquivo de API de
+  // licença. O EVLF/BATROOX fica em /web/private/ e usa nomes próprios (não
+  // proxy.php). Vêm DEPOIS dos caminhos clássicos, então não mudam os painéis
+  // que já funcionam — só acrescentam candidatos para quando nenhum responde.
+  // 404 (arquivo inexistente) não bane IP; só errar o adminkey no arquivo certo
+  // conta como falha, então varrer nomes inexistentes é seguro.
+  const sweepFiles = [
+    "create999.php",
+    "create9999.php",
+    "createacc.php",
+    "license_api.php",
+    "licenseapi.php",
+    "bt483_license_api.php",
+    "proxy.php",
+  ];
+  const sweepBases = [dir, `${root}/web/private`, `${root}/web`, root];
+  for (const base of sweepBases) {
     if (!base) continue;
-    endpoints.push(`${base}/create999.php`);
-    endpoints.push(`${base}/createacc.php`);
-    endpoints.push(`${base}/proxy.php`);
+    for (const f of sweepFiles) endpoints.push(`${base}/${f}`);
   }
 
   const seen = new Set<string>();
