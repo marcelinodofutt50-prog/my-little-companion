@@ -50,7 +50,7 @@ export function DailyReferralPromo({ referralCode, enabled }: { referralCode: st
         <p className="text-[11px] text-muted-foreground">O prêmio é liberado pela equipe depois que a compra do indicado é confirmada. Abra um chamado no suporte para resgatar.</p>
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={() => setOpen(false)}>Agora não</Button>
-          <Button asChild><Link to="/fidelidade" onClick={() => setOpen(false)}>Ver minhas indicações</Link></Button>
+          <Button asChild><Link to="/indicacoes" onClick={() => setOpen(false)}>Ver minhas indicações</Link></Button>
         </div>
       </DialogContent>
     </Dialog>

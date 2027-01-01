@@ -51,18 +51,15 @@ const navigation: { label: { pt: string; en: string }; items: Item[] }[] = [
       { title: "Executive Support", url: "/suporte", icon: LifeBuoy, tKey: "nav.support" as const },
       { title: "Training Hub", url: "/tutoriais", icon: Video, tKey: "nav.tutorials" as const },
       { title: "Service Recovery", url: "/servidor/status", icon: Server },
-      { title: "Sugestões", url: "/sugestoes", icon: Lightbulb, tKey: "nav.feedback" as const },
     ],
   },
   {
     label: { pt: "Comunidade", en: "Community" },
     items: [
       { title: "Chat dos Clientes", url: "/clientes-chat", icon: MessagesSquare },
-      { title: "Shadow Loyalty", url: "/fidelidade", icon: Trophy, tKey: "nav.loyalty" as const },
       { title: "Affiliates", url: "/indicacoes", icon: Users, tKey: "nav.referrals" as const },
       { title: "Gift Center", url: "/presentes", icon: Gift, tKey: "nav.gifts" as const },
       { title: "Área do Parceiro", url: "/parceiro", icon: Crown },
-      { title: "Creator", url: "/creator", icon: Clapperboard },
     ],
   },
   {

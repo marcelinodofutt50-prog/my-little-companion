@@ -476,7 +476,6 @@ function DashboardPage() {
                 <span className="rounded-md border border-border/60 bg-card/90 px-3 py-2 font-mono text-[10px] uppercase tracking-widest text-muted-foreground backdrop-blur-md">Menu</span>
               </div>
               <StaffDeskCard />
-              <SupporterCard userId={(profile as any)?.id ?? null} />
               {!licensesLoading && !activeLicense && (() => {
                 const endedTrial = (licenses ?? []).find((l: any) => l.is_trial)
                 return endedTrial ? (
