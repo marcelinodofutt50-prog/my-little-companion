@@ -18,8 +18,8 @@ function yesterdayYMD(): string {
 // Every public helper accepts an optional `panel` argument. When omitted we
 // default to `v457` (the original panel) so old call sites keep working.
 // ============================================================================
-export type YaarsaPanel = "v455" | "v457" | "v46";
-export const ALL_PANELS: YaarsaPanel[] = ["v455", "v457", "v46"];
+export type YaarsaPanel = "v455" | "v457" | "v46" | "batroox";
+export const ALL_PANELS: YaarsaPanel[] = ["v455", "v457", "v46", "batroox"];
 
 /**
  * Painel onde os próximos testes grátis serão criados.
@@ -72,6 +72,10 @@ export function panelFromTier(tier: string | null | undefined): YaarsaPanel {
 export function panelFromPlanSlug(slug: string | null | undefined): YaarsaPanel {
   if (!slug) return "v457";
   const s = slug.toLowerCase();
+  // BATROOX roda numa VPS própria; seus planos (migração/vitalício BATROOX)
+  // vivem nesse painel. Vem antes de "lifetime" porque o vitalício BATROOX
+  // também contém "lifetime" e cairia na 4.6.
+  if (s.includes("batroox")) return "batroox";
   if (s.includes("lifetime") || s.includes("kraken")) return "v46";
   if (s.includes("7d") || s.includes("week") || s.includes("seman") || s === "trial")
     return weeklyPanel();
@@ -113,13 +117,22 @@ const PANEL_CONFIG: Record<YaarsaPanel, PanelConfig> = {
     keyEnv: "YAARSA_V46_ADMIN_KEY",
     defaultUrl: "http://200.9.154.103.sslip.io/yaarsa/proxy.php",
   },
+  // BATROOX: VPS própria, separada das demais. Sem defaultUrl: o endereço e a
+  // admin key são cadastrados pelo admin em "Servidores / Painéis" (tabela
+  // panel_servers) ou pelas envs abaixo. Enquanto não houver endereço, o painel
+  // fica "não utilizável" e nenhum fluxo tenta criar conta nele.
+  batroox: {
+    baseEnv: "YAARSA_BATROOX_BASE_URL",
+    keyEnv: "YAARSA_BATROOX_ADMIN_KEY",
+    defaultUrl: "",
+  },
 };
 
 // Overrides vindos do banco (tabela `panel_servers`), preenchidos por
 // `refreshPanelOverrides()` antes de cada operação. Permite ao admin trocar de
 // VPS pelo painel, sem redeploy. Sem override, valem as variáveis de ambiente.
 type PanelRuntime = { baseUrl?: string; adminKey?: string };
-const runtimeOverrides: Record<YaarsaPanel, PanelRuntime> = { v455: {}, v457: {}, v46: {} };
+const runtimeOverrides: Record<YaarsaPanel, PanelRuntime> = { v455: {}, v457: {}, v46: {}, batroox: {} };
 
 // Configuração "fixada" temporariamente (usada pela verificação com os dados
 // que o admin acabou de digitar, antes de salvar). Enquanto estiver fixada,
@@ -285,7 +298,7 @@ export function sanitizeAdminKey(raw: string, label = "admin key"): string {
   return cleaned;
 }
 
-const PANEL_LABEL: Record<YaarsaPanel, string> = { v455: "4.5.5", v457: "4.5.7", v46: "4.6" };
+const PANEL_LABEL: Record<YaarsaPanel, string> = { v455: "4.5.5", v457: "4.5.7", v46: "4.6", batroox: "BATROOX" };
 
 function yaarsaAdminKey(panel: YaarsaPanel): string {
   const cfg = PANEL_CONFIG[panel];
@@ -781,7 +794,7 @@ export function looksLikeMissingAccount(fail?: string | null): boolean {
 // desconhecida devolve corpo vazio. Depois de descobrir isso uma vez, não
 // insistimos — era o que deixava o "Sincronizar com painel" lento e sem
 // resposta (5 actions × 2 endpoints por clique).
-const readUnsupported: Record<YaarsaPanel, boolean> = { v455: false, v457: false, v46: false };
+const readUnsupported: Record<YaarsaPanel, boolean> = { v455: false, v457: false, v46: false, batroox: false };
 
 export async function yaarsaReadAccount(
   email: string,
@@ -955,8 +968,8 @@ export async function yaarsaLookupEmailAllPanels(
 }
 
 // ---------------- Shared HTTP plumbing (per-panel cookie jar) ----------------
-const sessionCookies: Record<YaarsaPanel, string> = { v455: "", v457: "", v46: "" };
-const warmedUp: Record<YaarsaPanel, boolean> = { v455: false, v457: false, v46: false };
+const sessionCookies: Record<YaarsaPanel, string> = { v455: "", v457: "", v46: "", batroox: "" };
+const warmedUp: Record<YaarsaPanel, boolean> = { v455: false, v457: false, v46: false, batroox: false };
 
 function browserHeaders(url: string, panel: YaarsaPanel, extra: Record<string, string> = {}) {
   const h: Record<string, string> = {

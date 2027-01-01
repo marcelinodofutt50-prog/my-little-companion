@@ -23,21 +23,25 @@ export const adminListPanelServers = createServerFn({ method: "GET" })
       v455: panelBaseUrl("v455"),
       v457: panelBaseUrl("v457"),
       v46: panelBaseUrl("v46"),
+      batroox: panelBaseUrl("batroox"),
     };
     const effectiveIp = {
       v455: panelServerHost("v455"),
       v457: panelServerHost("v457"),
       v46: panelServerHost("v46"),
+      batroox: panelServerHost("batroox"),
     };
     const source = {
       v455: panelConfigSource("v455"),
       v457: panelConfigSource("v457"),
       v46: panelConfigSource("v46"),
+      batroox: panelConfigSource("batroox"),
     };
     const envFallback = {
       v455: (process.env.YAARSA_V455_BASE_URL || "").trim() || null,
       v457: (process.env.YAARSA_BASE_URL || "").trim() || null,
       v46: (process.env.YAARSA_V46_BASE_URL || "").trim() || null,
+      batroox: (process.env.YAARSA_BATROOX_BASE_URL || "").trim() || null,
     };
     return { rows, effective, effectiveIp, source, envFallback };
   });

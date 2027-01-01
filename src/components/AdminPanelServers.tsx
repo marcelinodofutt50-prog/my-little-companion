@@ -31,12 +31,13 @@ import {
   adminSetTrialPanel,
 } from "@/lib/panel-servers.functions";
 
-type PanelKey = "v455" | "v457" | "v46";
+type PanelKey = "v455" | "v457" | "v46" | "batroox";
 
 const PANEL_META: Record<PanelKey, { title: string; hint: string }> = {
   v455: { title: "Servidor 4.5.5", hint: "VPS que gera os logins da versão 4.5.5 / semanal" },
   v457: { title: "Servidor 4.5.7", hint: "VPS que gera os logins da versão 4.5.7" },
   v46: { title: "Servidor 4.6", hint: "VPS que gera os logins da versão 4.6 / lifetime" },
+  batroox: { title: "Servidor BATROOX", hint: "VPS própria da BATROOX (migração e vitalício BATROOX)" },
 };
 
 type Row = {
@@ -67,6 +68,7 @@ export function AdminPanelServers() {
     v455: { label: "", baseUrl: "", adminKey: "", notes: "" },
     v457: { label: "", baseUrl: "", adminKey: "", notes: "" },
     v46: { label: "", baseUrl: "", adminKey: "", notes: "" },
+    batroox: { label: "", baseUrl: "", adminKey: "", notes: "" },
   });
   const [busy, setBusy] = useState<string | null>(null);
   const [trial, setTrial] = useState<{
@@ -409,7 +411,7 @@ export function AdminPanelServers() {
         </p>
       </div>
 
-      {(["v455", "v457", "v46"] as PanelKey[]).map((panel) => {
+      {(["v455", "v457", "v46", "batroox"] as PanelKey[]).map((panel) => {
         const row = rows.find((r) => r.panel === panel);
         const d = drafts[panel];
         const meta = PANEL_META[panel];
