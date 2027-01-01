@@ -26,7 +26,7 @@ export function computeExpiries(planSlug: string, customExpire?: string | null) 
 export const CreateLicenseInput = z.object({
   userEmail: z.string().trim().email().max(255),
   planSlug: z.enum(["login-7d", "login-30d", "login-lifetime"]),
-  panel: z.enum(["v455", "v457", "v46"]).optional(),
+  panel: z.enum(["v455", "v457", "v46", "batroox"]).optional(),
   isLegacy: z.boolean().optional(),
   customExpireDate: z.string().optional(),
   legacyServerFeeBrl: z.number().positive().max(10000).optional(),
@@ -48,7 +48,7 @@ export const RegisterLegacyInput = z.object({
   yaarsaUsername: z.string().trim().min(1).max(64),
   yaarsaEmail: z.string().trim().email().max(255),
   yaarsaPassword: z.string().trim().min(1).max(128),
-  panel: z.enum(["v455", "v457", "v46"]).optional(),
+  panel: z.enum(["v455", "v457", "v46", "batroox"]).optional(),
   serverIp: z.string().trim().min(1).max(64).optional(),
   expiresAt: z.string().min(1),
   legacyServerFeeBrl: z.number().positive().max(10000).optional(),

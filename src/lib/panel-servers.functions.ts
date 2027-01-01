@@ -7,7 +7,7 @@ async function assertAdmin(ctx: { supabase: any; userId: string }) {
   await assertAdminRole(ctx);
 }
 
-const panelEnum = z.enum(["v455", "v457", "v46"]);
+const panelEnum = z.enum(["v455", "v457", "v46", "batroox"]);
 
 /** Lista os servidores configurados + o que está valendo no ambiente. */
 export const adminListPanelServers = createServerFn({ method: "GET" })
