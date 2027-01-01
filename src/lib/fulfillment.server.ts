@@ -392,26 +392,145 @@ async function fulfillOrderInner(orderId: string) {
     return { ok: true, reason: `server-renewal:${touched.length}` };
   }
 
-  // ============ Migração BATROOX (entrega manual pela equipe) ============
+  // ============ BATROOX (entrega AUTOMÁTICA do login; fallback manual se a API falhar) ============
+  // Os planos batroox (migração / vitalício BATROOX) são vitalícios e rodam na
+  // VPS própria do painel BATROOX. Criamos a conta na hora via API; se a API
+  // falhar, a venda não se perde — marca pago e cai para ativação manual.
   if (planRow?.category === "migration") {
-    const { error: paidError } = await supabaseAdmin
+    const { yaarsaExtend, resolvePanelServerHost } = await import("@/lib/yaarsa.server");
+
+    // Vitalício: 20 anos.
+    const batrooxExpiry = new Date();
+    batrooxExpiry.setFullYear(batrooxExpiry.getFullYear() + 20);
+    const batrooxYmd = batrooxExpiry.toISOString().slice(0, 10);
+
+    const creds = generateCredentials();
+    const yr = await yaarsaCreateAccount({
+      username: creds.username,
+      email: creds.email,
+      password: creds.password,
+      planSlug: order.plan_slug,
+      totalPaid: Number(order.amount),
+      additionalInfo: `batroox-order-${order.id}`,
+      panel: "batroox",
+      expireDate: batrooxYmd,
+    });
+
+    // A API do BATROOX falhou: registra o pagamento e deixa para a equipe ativar
+    // manualmente (comportamento antigo), sem perder a venda.
+    if (yr.Fail) {
+      await supabaseAdmin
+        .from("orders")
+        .update({ status: "paid", paid_at: new Date().toISOString() })
+        .eq("id", orderId);
+      await supabaseAdmin.from("webhook_logs").insert({
+        source: "mercadopago",
+        note: `BATROOX pago (pedido ${orderId}, ${planRow.slug}) — API falhou (${yr.Fail}); aguardando ativação manual pela equipe.`,
+        processed: true,
+      });
+      await supabaseAdmin.from("integration_logs").insert({
+        source: "batroox",
+        action: "auto_create_failed_manual",
+        outcome: "error",
+        user_id: order.user_id,
+        error: yr.Fail,
+        context: { order_id: orderId, plan: planRow.slug } as any,
+      } as any);
+      return { ok: true, reason: `batroox-manual:${planRow.slug}` };
+    }
+
+    // Alinha a validade (vitalício) no painel — best-effort.
+    try { await yaarsaExtend(creds.email, batrooxYmd, "batroox"); } catch { /* best-effort */ }
+
+    const batrooxHost = await resolvePanelServerHost("batroox");
+
+    const { data: batrooxLicense, error: batrooxLicError } = await supabaseAdmin
+      .from("licenses")
+      .insert({
+        user_id: beneficiaryId,
+        order_id: order.id,
+        plan_slug: order.plan_slug,
+        yaarsa_username: creds.username,
+        yaarsa_email: creds.email,
+        yaarsa_password_enc: encrypt(creds.password),
+        expires_at: batrooxExpiry.toISOString(),
+        server_paid_until: firstLifetimeServerCutoff().toISOString(),
+        is_trial: false,
+        version_tier: "lifetime_46",
+        is_legacy: false,
+        panel: "batroox",
+        server_ip: batrooxHost,
+        status: "active",
+        origin_type: "purchase",
+        metadata: { order_id: order.id, buyer_id: order.user_id, batroox: true },
+      } as any)
+      .select("id")
+      .single();
+    if (batrooxLicError || !batrooxLicense) {
+      throw new Error(`Falha ao registrar licença BATROOX: ${batrooxLicError?.message ?? "sem retorno"}`);
+    }
+
+    // Entrega as credenciais no chat de suporte do cliente.
+    try {
+      const { data: openThread } = await supabaseAdmin
+        .from("support_threads")
+        .select("id")
+        .eq("user_id", beneficiaryId)
+        .neq("status", "closed")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      let threadId = openThread?.id as string | undefined;
+      if (!threadId) {
+        const { data: nt } = await supabaseAdmin
+          .from("support_threads")
+          .insert({ user_id: beneficiaryId, subject: giftMeta ? "Você recebeu um presente 🎁" : "Entrega automática", status: "open" })
+          .select("id").single();
+        threadId = nt?.id;
+      }
+      if (threadId) {
+        const giftHeader = giftMeta
+          ? `🎁 *Você recebeu um presente${giftMeta.from ? ` de ${giftMeta.from}` : ""}!*${giftMeta.message ? `\n\n_"${giftMeta.message}"_` : ""}\n`
+          : "";
+        const body = giftHeader +
+`✅ *Pagamento confirmado — obrigado pela preferência!*
+
+Aqui estão suas credenciais de acesso:
+
+• Servidor: *BATROOX* (${batrooxHost})
+• Usuário: \`${creds.username}\`
+• Email: \`${creds.email}\`
+• Senha: \`${creds.password}\`
+• Validade: Vitalício
+
+Guarde essas informações. Você também pode consultá-las a qualquer momento no seu painel em /dashboard.`;
+        await supabaseAdmin.from("support_messages").insert({
+          thread_id: threadId,
+          sender_id: beneficiaryId,
+          is_admin: true,
+          is_system: true,
+          body,
+        });
+      }
+    } catch (e: any) {
+      await supabaseAdmin.from("integration_logs").insert({
+        source: "support", action: "auto_deliver_credentials", outcome: "error",
+        error: e?.message ?? "unknown", context: { order_id: order.id, panel: "batroox" } as any,
+      } as any);
+    }
+
+    await supabaseAdmin
       .from("orders")
       .update({ status: "paid", paid_at: new Date().toISOString() })
       .eq("id", orderId);
-    if (paidError) throw new Error(`Não foi possível registrar o pagamento da migração: ${paidError.message}`);
-    await supabaseAdmin.from("webhook_logs").insert({
-      source: "mercadopago",
-      note: `Migração BATROOX paga (pedido ${orderId}, ${planRow.slug}) — aguardando ativação manual pela equipe.`,
-      processed: true,
-    });
     await supabaseAdmin.from("integration_logs").insert({
       source: "batroox",
-      action: "migration_paid",
+      action: "auto_delivered",
       outcome: "success",
       user_id: order.user_id,
-      context: { order_id: orderId, plan: planRow.slug } as any,
+      context: { order_id: orderId, plan: planRow.slug, license_id: batrooxLicense.id, email: creds.email } as any,
     } as any);
-    return { ok: true, reason: `migration:${planRow.slug}` };
+    return { ok: true, reason: `batroox:${batrooxLicense.id}` };
   }
 
   // ============ Market / código-fonte (entrega manual pelo admin) ============
