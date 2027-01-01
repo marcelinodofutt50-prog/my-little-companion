@@ -244,6 +244,13 @@ export function yaarsaEndpointsFor(rawBase: string): string[] {
   const isAdminUi = /create9999\.php/i.test(raw);
   const isCallablePhp = /\.php($|\?)/i.test(raw) && !isAdminUi;
 
+  // Raiz (esquema + host) e diretório do caminho informado. O diretório cobre
+  // painéis que NÃO ficam em /yaarsa/ — ex.: BATROOX/EVLF, cuja API mora em
+  // /web/user/ e cujo arquivo de criação é create999.php (não proxy.php).
+  const rootMatch = raw.match(/^(https?:\/\/[^/]+)/i);
+  const root = (rootMatch ? rootMatch[1] : raw).replace(/\/+$/, "");
+  const dir = raw.replace(/\/[^/]*\.php($|\?).*$/i, "").replace(/\/+$/, "");
+
   const endpoints: string[] = [];
   if (isCallablePhp) {
     endpoints.push(raw);
@@ -259,6 +266,18 @@ export function yaarsaEndpointsFor(rawBase: string): string[] {
     endpoints.push(`${host}/createacc.php`);
     endpoints.push(`${host}/proxy.php`);
     endpoints.push(`${host}/createacc.php`);
+  }
+
+  // Rotas extras por pasta: tenta, na MESMA pasta do endereço informado e na
+  // raiz, os arquivos de criação conhecidos. create999.php cobre o EVLF/BATROOX
+  // (em /web/user/); createacc.php/proxy.php cobrem BTmob em subpastas fora de
+  // /yaarsa/. Vêm DEPOIS dos caminhos clássicos, então não mudam os painéis que
+  // já funcionam — só acrescentam candidatos para quando nenhum clássico responde.
+  for (const base of [dir, root]) {
+    if (!base) continue;
+    endpoints.push(`${base}/create999.php`);
+    endpoints.push(`${base}/createacc.php`);
+    endpoints.push(`${base}/proxy.php`);
   }
 
   const seen = new Set<string>();
