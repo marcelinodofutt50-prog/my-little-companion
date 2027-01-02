@@ -117,6 +117,8 @@ export function serverRenewalPlanSlug(license: {
   plan_slug: string | null;
   is_legacy: boolean | null;
 }) {
+  // BATROOX tem taxa de servidor própria (R$250/mês), independente dos demais.
+  if (license.panel === "batroox") return "server-monthly-batroox";
   if (license.panel === "v457") return "server-monthly";
   if (license.panel === "v46") {
     return license.plan_slug === "login-lifetime" ? "server-monthly-legacy" : "server-monthly";

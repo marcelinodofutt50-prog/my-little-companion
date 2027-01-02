@@ -13,7 +13,7 @@ export const getCaktoRenewalCheckout = createServerFn({ method: "POST" })
       .select("plan_slug,amount,status,metadata")
       .eq("id", data.orderId).eq("user_id", userId).maybeSingle();
     if (orderError) throw new Error("Não foi possível verificar o pedido de renovação.");
-    if (!order || !["server-monthly", "server-monthly-legacy"].includes(order.plan_slug)) return null;
+    if (!order || !["server-monthly", "server-monthly-legacy", "server-monthly-batroox"].includes(order.plan_slug)) return null;
 
     const targetId = z.object({ target_license_id: z.string().uuid() }).passthrough().safeParse(order.metadata);
     if (!targetId.success) return null;

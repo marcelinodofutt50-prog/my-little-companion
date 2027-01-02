@@ -81,6 +81,7 @@ const PLAN_LABELS: Record<string, string> = {
   "login-lifetime": "Vitalício",
   "server-monthly": "Servidor mensal",
   "server-monthly-legacy": "Servidor (cliente antigo)",
+  "server-monthly-batroox": "Servidor BATROOX",
   "server-managed-monthly": "Gestão mensal",
 };
 function licenseLabel(l: { plan_slug?: string | null }): string {

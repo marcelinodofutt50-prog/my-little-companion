@@ -17,6 +17,7 @@ const SYNONYMS: Record<string, string[]> = {
   "upgrade-457-to-46": ["upgrade", "atualizar versao", "4.6", "4.5.7"],
   "server-monthly": ["renovar servidor", "renovacao servidor", "renovacao de servidor", "renovar o servidor"],
   "server-monthly-legacy": ["cliente antigo", "renovacao antigo", "legacy"],
+  "server-monthly-batroox": ["renovar batroox", "servidor batroox", "renovacao batroox"],
   "source-yaarsa": ["yaarsa"],
   "source-full": ["codigo fonte", "codigo-fonte", "fonte btmob", "btmob completo", "fonte completa", "source"],
   "partner-reseller-60d": ["revenda", "reseller", "revender", "revendedor"],

@@ -12,7 +12,7 @@ export const listMyRenewalOptions = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false }).limit(50);
     if (error) throw new Error("Não foi possível carregar seus logins. Tente novamente.");
     const { data: plans, error: planError } = await context.supabase.from("plans")
-      .select("slug, price_brl").in("slug", ["server-monthly", "server-monthly-legacy"]).eq("active", true);
+      .select("slug, price_brl").in("slug", ["server-monthly", "server-monthly-legacy", "server-monthly-batroox"]).eq("active", true);
     if (planError) throw new Error("Não foi possível consultar os planos de renovação.");
     return (data ?? []).map((license) => {
       const slug = serverRenewalPlanSlug(license);

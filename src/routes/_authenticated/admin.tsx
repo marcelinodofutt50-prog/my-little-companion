@@ -1698,7 +1698,7 @@ function AdminPage() {
                 };
                 const filteredOrders = (orderResults ?? orders).filter((o) => {
                   if (!statusMap[orderStatus](o)) return false;
-                  if (renewalsOnly && !["server-monthly", "server-monthly-legacy"].includes(o.plan_slug)) return false;
+                  if (renewalsOnly && !["server-monthly", "server-monthly-legacy", "server-monthly-batroox"].includes(o.plan_slug)) return false;
                   const fields = [
                     o.id, o.plan_slug, o.coupon_code, o.profile?.email, o.profile?.full_name,
                     o.profile?.display_name, o.status, o.metadata?.target_license_id,
@@ -1854,7 +1854,7 @@ function AdminPage() {
                                     #{o.id.slice(0, 8)} <Copy className="size-3" aria-hidden="true" />
                                   </button>
                                   <div className="mt-1 text-xs text-muted-foreground">
-                                    {["server-monthly", "server-monthly-legacy"].includes(o.plan_slug)
+                                    {["server-monthly", "server-monthly-legacy", "server-monthly-batroox"].includes(o.plan_slug)
                                       ? "Renovação de servidor"
                                       : o.plan_slug}
                                   </div>
