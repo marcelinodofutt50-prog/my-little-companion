@@ -1563,7 +1563,10 @@ export const adminMarkPaidExternally = createServerFn({ method: "POST" })
     const target = data.untilDate ? new Date(`${data.untilDate}T23:59:59`) : nextDay20Date();
     if (Number.isNaN(target.getTime())) throw new Error("Data inválida");
     const ymd = target.toISOString().slice(0, 10);
-    const panel = (lic.panel === "v46" ? "v46" : "v457") as "v457" | "v46";
+    // Usa o painel REAL da licença (inclui batroox); só cai em v457 se vier vazio/estranho.
+    const panel = (["v455", "v457", "v46", "batroox"].includes(String(lic.panel))
+      ? lic.panel
+      : "v457") as "v455" | "v457" | "v46" | "batroox";
 
     const r = await yaarsaExtend(lic.yaarsa_email, ymd, panel);
     if (r.Fail) throw new Error(`Painel[${panel}]: ${r.Fail}`);

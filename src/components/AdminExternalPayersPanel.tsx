@@ -185,7 +185,7 @@ export function AdminExternalPayersPanel() {
                         <div className="font-mono text-[10px] text-muted-foreground">{r.yaarsa_email}</div>
                       </td>
                       <td className="py-2 pr-3 font-mono text-[10px] uppercase">
-                        {r.panel === "v46" ? <span className="text-violet">4.6</span> : <span className="text-cyan">4.5.7</span>}
+                        {r.panel === "v46" ? <span className="text-violet">4.6</span> : r.panel === "v455" ? <span className="text-cyan">4.5.5</span> : r.panel === "batroox" ? <span className="text-neon">BATROOX</span> : <span className="text-cyan">4.5.7</span>}
                       </td>
                       <td className={`py-2 pr-3 font-mono text-[11px] ${sc.text}`}>
                         {r.paid_externally_until ?? "—"}

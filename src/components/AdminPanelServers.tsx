@@ -40,6 +40,17 @@ const PANEL_META: Record<PanelKey, { title: string; hint: string }> = {
   batroox: { title: "Servidor BATROOX", hint: "VPS própria da BATROOX (migração e vitalício BATROOX)" },
 };
 
+/** Rótulo curto por painel (registro de eventos, resumos). */
+const PANEL_SHORT: Record<string, string> = {
+  v455: "4.5.5",
+  v457: "4.5.7",
+  v46: "4.6",
+  batroox: "BATROOX",
+};
+
+/** Ordem fixa em que os servidores aparecem na tela. */
+const PANEL_ORDER: PanelKey[] = ["v455", "v457", "v46", "batroox"];
+
 type Row = {
   panel: PanelKey;
   label: string;
@@ -411,10 +422,54 @@ export function AdminPanelServers() {
         </p>
       </div>
 
-      {(["v455", "v457", "v46", "batroox"] as PanelKey[]).map((panel) => {
+      <div className="rounded-lg border border-border/60 bg-card/40 p-3">
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+          <span className="font-semibold text-foreground">Resumo:</span>
+          {PANEL_ORDER.map((p) => {
+            const r = rows.find((x) => x.panel === p);
+            const ok = r?.lastTestOk === true;
+            const failed = r?.lastTestOk === false;
+            return (
+              <span
+                key={p}
+                className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 ${
+                  ok
+                    ? "border-primary/40 text-primary"
+                    : failed
+                      ? "border-danger/40 text-danger"
+                      : "border-border text-muted-foreground"
+                }`}
+                title={
+                  ok
+                    ? "último teste passou"
+                    : failed
+                      ? "último teste falhou"
+                      : "ainda sem verificação"
+                }
+              >
+                {ok ? (
+                  <ShieldCheck className="h-3 w-3" />
+                ) : failed ? (
+                  <ShieldAlert className="h-3 w-3" />
+                ) : (
+                  <Server className="h-3 w-3" />
+                )}
+                {PANEL_SHORT[p]}
+              </span>
+            );
+          })}
+          <span className="text-muted-foreground">
+            · {rows.filter((r) => r.lastTestOk === true).length}/{PANEL_ORDER.length} prontos para
+            vender
+          </span>
+        </div>
+      </div>
+
+      {PANEL_ORDER.map((panel) => {
         const row = rows.find((r) => r.panel === panel);
         const d = drafts[panel];
         const meta = PANEL_META[panel];
+        const status = row?.lastTestOk === true ? "ok" : row?.lastTestOk === false ? "fail" : "unknown";
         return (
           <div key={panel} className="rounded-lg border border-border/60 bg-card/40 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -423,6 +478,29 @@ export function AdminPanelServers() {
                 <div className="font-mono text-[11px] text-muted-foreground">{meta.hint}</div>
               </div>
               <div className="flex items-center gap-2">
+                <span
+                  className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                    status === "ok"
+                      ? "bg-primary/10 text-primary"
+                      : status === "fail"
+                        ? "bg-danger/10 text-danger"
+                        : "bg-muted/40 text-muted-foreground"
+                  }`}
+                >
+                  {status === "ok" ? (
+                    <>
+                      <ShieldCheck className="h-3 w-3" /> pronto para vender
+                    </>
+                  ) : status === "fail" ? (
+                    <>
+                      <ShieldAlert className="h-3 w-3" /> precisa de atenção
+                    </>
+                  ) : (
+                    <>
+                      <Stethoscope className="h-3 w-3" /> sem verificação
+                    </>
+                  )}
+                </span>
                 {row ? (
                   <span className="rounded border border-primary/40 px-2 py-0.5 font-mono text-[10px] text-primary">
                     configurado no painel
@@ -694,13 +772,7 @@ export function AdminPanelServers() {
                   )}
                   <span className="font-semibold">{ev.action}</span>
                   <span className="text-muted-foreground">
-                    {ev.panel === "v46"
-                      ? "4.6"
-                      : ev.panel === "v457"
-                        ? "4.5.7"
-                        : ev.panel === "v455"
-                          ? "4.5.5"
-                          : ev.panel}
+                    {PANEL_SHORT[ev.panel] ?? ev.panel}
                   </span>
                   <span className="text-muted-foreground">
                     {new Date(ev.at).toLocaleString("pt-BR")}

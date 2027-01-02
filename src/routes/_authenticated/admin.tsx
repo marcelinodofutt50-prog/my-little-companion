@@ -4790,7 +4790,7 @@ function LegacyClientsPanel({ licenses, onChanged }: { licenses: any[]; onChange
                   });
                   if (r.found)
                     toast.success(
-                      `Login encontrado em: ${r.panel === "v46" ? "Shadow 4.6" : "Shadow 4.5.7"}`,
+                      `Login encontrado em: ${r.panel === "v46" ? "Shadow 4.6" : r.panel === "v455" ? "Shadow 4.5.5" : r.panel === "batroox" ? "BATROOX" : "Shadow 4.5.7"}`,
                     );
                   else toast.error("Email não encontrado em nenhum painel");
                 } catch (e: any) {
